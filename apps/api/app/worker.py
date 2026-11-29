@@ -24,6 +24,7 @@ async def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level, json=settings.log_json)
     resources = build_resources(settings)
+    await resources.open()
     set_worker_resources(resources)
     log.info("worker.starting", queues=["ai", "default"])
     try:

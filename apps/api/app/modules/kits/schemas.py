@@ -28,6 +28,24 @@ class _Op(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class NewQuestion(_Op):
+    prompt: Prompt
+    qtype: QType = "conceptual"
+    difficulty: Difficulty = "medium"
+    key_points: list[Annotated[str, StringConstraints(max_length=200)]] = Field(
+        default_factory=list, max_length=6
+    )
+
+
+class NewTopic(_Op):
+    title: Title
+    description: LongText | None = None
+    priority: Priority = "medium"
+    optional: bool = False
+    est_minutes: int = Field(default=60, ge=5, le=600)
+    questions: list[NewQuestion] = Field(default_factory=list, max_length=10)
+
+
 class AddSkill(_Op):
     op: Literal["add_skill"]
     name: Name
@@ -35,6 +53,8 @@ class AddSkill(_Op):
     kind: SkillKind = "technical"
     optional: bool = False
     position: int | None = Field(default=None, ge=0)
+    rationale: Annotated[str, StringConstraints(max_length=400)] | None = None
+    topics: list[NewTopic] = Field(default_factory=list, max_length=12)  # nested content
 
 
 class SkillPatch(_Op):
@@ -69,6 +89,7 @@ class AddTopic(_Op):
     optional: bool = False
     est_minutes: int = Field(default=60, ge=5, le=600)
     position: int | None = Field(default=None, ge=0)
+    questions: list[NewQuestion] = Field(default_factory=list, max_length=10)
 
 
 class TopicPatch(_Op):
@@ -104,6 +125,9 @@ class AddQuestion(_Op):
     prompt: Prompt
     qtype: QType = "conceptual"
     difficulty: Difficulty = "medium"
+    key_points: list[Annotated[str, StringConstraints(max_length=200)]] = Field(
+        default_factory=list, max_length=6
+    )
 
 
 class QuestionPatch(_Op):

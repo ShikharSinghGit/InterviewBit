@@ -121,3 +121,5 @@ export type KitQuestionT = Schemas["QuestionOut"];
 export type KitOp = Schemas["OpsRequest"]["ops"][number];
 export type KitVersion = Schemas["VersionOut"];
 export type Schedule = Schemas["ScheduleOut"];
+export type Proposal = Schemas["ProposalOut"];
+export type ProposalCreate = Schemas["ProposalCreate"];

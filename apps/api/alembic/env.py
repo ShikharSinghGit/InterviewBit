@@ -30,7 +30,8 @@ config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%"
 
 def include_name(name: str | None, type_: str, parent_names: object) -> bool:
     # procrastinate manages its own tables via its migration branch; hide them from autogenerate.
-    if type_ == "table" and name and name.startswith("procrastinate"):
+    # LangGraph's checkpointer also manages its own tables (checkpoint*), via saver.setup().
+    if type_ == "table" and name and name.startswith(("procrastinate", "checkpoint")):
         return False
     return True
 

@@ -15,7 +15,8 @@ def test_worker_imports_register_all_models() -> None:
         "from sqlalchemy.orm import configure_mappers\n"
         "from app.core.db import Base\n"
         "configure_mappers()\n"
-        "expected = {'users', 'background_jobs', 'ai_runs', 'user_sessions'}\n"
+        "expected = {'users', 'background_jobs', 'ai_runs', 'user_sessions', 'resumes',\n"
+        "            'prep_kits', 'kit_topics', 'kit_questions', 'kit_change_proposals'}\n"
         "missing = expected - set(Base.metadata.tables)\n"
         "assert not missing, missing\n"
     )

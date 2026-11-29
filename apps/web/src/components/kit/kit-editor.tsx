@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { Kit, KitOp } from "@/lib/api/client";
-import { useKitOps } from "@/lib/api/kit-hooks";
+import { useCreateProposal, useKitOps, useProposals } from "@/lib/api/kit-hooks";
 import { reorderSkills, reorderTopics } from "@/lib/kit/reorder";
 
 import { SkillCard } from "./skill-card";
@@ -18,6 +18,10 @@ import { SkillCard } from "./skill-card";
  *  validates them, applies them atomically and returns the new kit version. */
 export function KitEditor({ kit }: { kit: Kit }) {
   const kitOps = useKitOps();
+  const createProposal = useCreateProposal(kit.id);
+  const proposals = useProposals(kit.id);
+  const aiBusy = createProposal.isPending
+    || proposals.data?.[0]?.status === "generating" || proposals.data?.[0]?.status === "ready";
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const [newSkill, setNewSkill] = useState("");
@@ -57,7 +61,11 @@ export function KitEditor({ kit }: { kit: Kit }) {
           <div className="grid gap-4">
             {skills.map((skill) => (
               <SkillCard key={skill.id} skill={skill} skills={skills} disabled={disabled}
-                changedTopicIds={changed}
+                changedTopicIds={changed} aiBusy={aiBusy}
+                onAi={(body) => {
+                  createProposal.mutate(body);
+                  document.getElementById("ai-assistant")?.scrollIntoView({ behavior: "smooth" });
+                }}
                 onOps={(ops, move) => send(ops, move ? reorderTopics(kit, skill.id, move.topicId, move.to) : undefined)} />
             ))}
           </div>

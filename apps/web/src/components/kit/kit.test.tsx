@@ -41,7 +41,11 @@ function renderEditor(kit: Kit = KIT) {
 function mockFetch(status: number, body: unknown) {
   const calls: Record<string, unknown>[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-    calls.push(await (input as Request).json());
+    const req = input as Request;
+    if (req.method === "GET") {  // e.g. the editor's proposals query
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+    calls.push(await req.json());
     return new Response(JSON.stringify(body), { status,
       headers: { "content-type": status < 400 ? "application/json" : "application/problem+json" } });
   });

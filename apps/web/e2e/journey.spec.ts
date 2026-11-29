@@ -86,8 +86,8 @@ test("resume → AI analysis → target → dashboard → logout/login → delet
   await deleteAccount(page);
 });
 
-test("prep kit: generate → review & edit → approve → schedule → history → export", async ({ page, context }) => {
-  test.setTimeout(10 * 60_000);
+test("prep kit: generate → edit → approve → AI proposal → schedule → history → export", async ({ page, context }) => {
+  test.setTimeout(15 * 60_000);
   await registerUser(page, uniqueEmail());
 
   // A kit only needs a target; set it via the API (same session cookie + CSRF token).
@@ -117,17 +117,28 @@ test("prep kit: generate → review & edit → approve → schedule → history 
   await page.getByRole("button", { name: "Approve kit" }).click();
   await expect(page.getByText("Approved", { exact: true })).toBeVisible();
 
+  // M3b: conversational change → reviewable proposal → explicit approval → new version.
+  await page.getByLabel("What should change?").fill("Add Docker to my preparation roadmap");
+  await page.getByRole("button", { name: "Ask AI" }).click();
+  const apply = page.getByRole("button", { name: /^Apply \d+ selected changes?$/ });
+  await expect(apply).toBeVisible({ timeout: 5 * 60_000 });
+  await expect(page.getByRole("checkbox").first()).toBeChecked();
+  await expect(page.getByRole("button", { name: /History \(v2\)/ })).toBeVisible(); // not applied yet
+  await apply.click();
+  await expect(page.getByRole("button", { name: /History \(v3\)/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: /docker/i })).toBeVisible();
+
   // Schedule is derived from the kit.
   await page.getByRole("tab", { name: "Schedule" }).click();
   await expect(page.getByText("Study plan")).toBeVisible();
   await expect(page.getByText("Week 1")).toBeVisible();
   await page.getByRole("tab", { name: "Syllabus" }).click();
 
-  // History: restore v1 removes the custom topic, creating v3 (nothing is lost).
-  await page.getByRole("button", { name: /History \(v2\)/ }).click();
+  // History: restore v1 removes the custom topic and the AI additions, creating v4.
+  await page.getByRole("button", { name: /History \(v3\)/ }).click();
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Restore version 1" }).click();
-  await expect(page.getByRole("button", { name: /History \(v3\)/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /History \(v4\)/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "My custom topic", exact: true })).toHaveCount(0);
 
   // Export.

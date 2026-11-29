@@ -3,7 +3,7 @@
 _Last updated: 2026-11-29_
 
 ## Current milestone
-**Milestone 3a: Preparation kit & editing.** Implemented and verified. **Awaiting approval** to start M3b (AI-assisted kit modification).
+**Milestone 3b: AI-assisted kit modification.** Implemented and verified. **Awaiting approval** to start M4 (AI mentor + cloud provider option).
 
 ## Completed milestones
 | Milestone | Date | Notes |
@@ -11,10 +11,11 @@ _Last updated: 2026-11-29_
 | M0: Architecture | 2026-11-29 | Approved with conditions: [ADR-0001](docs/adr/0001-m0-approved-decisions.md) |
 | M1: Foundation + AI core | 2026-11-29 | Auth, AI provider layer (Ollama), procrastinate jobs, SSE, app shell |
 | M2: Resume analysis | 2026-11-29 | Upload, analysis, claimed vs demonstrated, target goal |
-| M3a: Prep kit & editing | 2026-11-29 | Pending owner review/demo. Design: [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) |
+| M3a: Prep kit & editing | 2026-11-29 | [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) |
+| M3b: AI kit modification | 2026-11-29 | Pending owner review/demo. [ADR-0004](docs/adr/0004-kit-change-agent.md) |
 
 ## Approved decisions
-[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md)
+[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md)
 - 2026-11-29: owner has **no Docker and doesn't plan to use it for now**. All tooling stays native
   (Compose/Colima deferred indefinitely).
 
@@ -30,6 +31,28 @@ Low-risk implementation choices within the approved architecture:
 - M2: target goals are **versioned**: each save creates a new row and deactivates the previous one
   (one active goal per user, partial unique index), so kits (M3) can reference the exact goal.
 - M2: the LLM is told not to extract contact details (data minimisation); analysis is local-only.
+
+## M3b deliverables
+- Kit-change agent (LangGraph, 2nd approved agent): interpret → validate (≤1 repair) → expand
+  (≤4 content calls) → finalise → interrupt for approval → decide. Postgres checkpointer
+  (`langgraph-checkpoint-postgres`); threads deleted on every terminal state and on account deletion.
+- Model works with handles (S2, S2.T3), never database ids; typed actions only; backend validates
+  and converts to the same op language as manual edits (author `ai_proposal`, rows `source=ai`).
+- Proposal preview with per-change reason, details and impact; partial approval; reject;
+  stale-proposal protection; one in-flight proposal per kit.
+- "Regenerate with AI" per technology and "More questions with AI" per topic (deterministic plans
+  through the same graph → proposals).
+- API: `POST/GET /kits/{id}/proposals`, `GET /proposals/{id}`, `POST /proposals/{id}/approve|reject`.
+
+## M3b verification
+- Backend: **128 tests pass** (pure plan validation + full graph with in-memory checkpointer:
+  partial approval, repair loop, infeasible requests, reject, stale, section regeneration with
+  restorable old ids, failures, isolation, checkpoint purge); ruff + mypy --strict clean.
+- Frontend: **30 unit tests pass**; eslint + tsc clean; `next build` succeeds.
+- **Playwright** kit journey now includes "Add Docker" via AI proposal → apply → v3 → restore
+  (passed with the real model, 9.2 min). 0 leftover checkpoints afterwards.
+- Found and fixed: kits models were missing from the model registry (worker-safety regression
+  test extended); a variable reused across match branches with different types (caught by mypy).
 
 ## M3a deliverables
 - Kit generation job (1 plan call + 1 call per technology; ~5 min on qwen3:8b), all-or-nothing,
@@ -83,6 +106,7 @@ Low-risk implementation choices within the approved architecture:
   goal form remounting mid-questionnaire; sign-out redirect race adding `?next=`.
 
 ## Known issues / limitations
+- AI proposals take ~1–3 min on the local model; quality depends on the 8B model (every change is reviewed by you).
 - Kit generation takes ~5 min on a local 8B model; large edits are many round trips (≤50 ops/batch).
 - Schedule is computed for 'today'; completion tracking arrives with M5/M6.
 - Scanned/image-only PDFs are rejected (OCR via vision model planned for M8).
@@ -98,8 +122,7 @@ Low-risk implementation choices within the approved architecture:
 - **Git:** pushed to github.com/ShikharSinghGit/InterviewBit (`main`). Repo-local identity: ShikharSinghGit + GitHub noreply email.
 
 ## Pending approvals
-- **Start M3b: AI-assisted kit modification**: the kit-change LangGraph agent (2nd approved agent)
-  turning requests like "I have 15 days left, optimise my roadmap" into a structured proposal
-  (same op language), diff preview with impact, approve all/some ops, stale-proposal detection,
-  AI regeneration of individual sections as proposals. New dependency: `langgraph` (MIT) +
-  its Postgres checkpointer.
+- **Start M4: AI mentor + cloud option**: streaming mentor chat grounded in the kit/analysis,
+  OpenAI-compatible adapter for free-tier cloud providers (opt-in per user, PII redaction,
+  provider shown per answer), consent & AI-preference settings, general rate limiting on AI
+  endpoints. Free cloud tiers will be re-verified against official terms at integration.

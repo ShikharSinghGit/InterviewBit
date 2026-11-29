@@ -32,10 +32,12 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         owned = resources is None
         res = resources or build_resources(settings)
+        await res.open()
         app.state.settings = settings
         app.state.db = res.db
         app.state.ai = res.ai
         app.state.storage = res.storage
+        app.state.resources = res
         # The API process only *defers* jobs; it needs an open connector, not a worker.
         async with queue_app.open_async():
             yield

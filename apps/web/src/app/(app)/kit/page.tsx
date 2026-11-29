@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { AiAssistant } from "@/components/kit/ai-assistant";
 import { KitEditor } from "@/components/kit/kit-editor";
 import { ScheduleView } from "@/components/kit/schedule-view";
 import { VersionsDialog } from "@/components/kit/versions-dialog";
@@ -168,6 +169,7 @@ export default function KitPage() {
       {editable && (
         <>
           <KitHeader key={`${current.id}-${current.duration_days}`} kit={current} />
+          <AiAssistant kit={current} />
           <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
             <TabsList>
               <TabsTrigger value="syllabus">Syllabus</TabsTrigger>

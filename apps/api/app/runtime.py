@@ -7,7 +7,10 @@ chosen and wired together.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
+
+from langgraph.checkpoint.base import BaseCheckpointSaver
 
 # Register EVERY ORM model in this process. The worker never imports the HTTP routers, so
 # without this, SQLAlchemy can't resolve foreign keys (e.g. background_jobs.user_id -> users).
@@ -27,9 +30,45 @@ class Resources:
     db: Database
     ai: AIService
     storage: StorageProvider
+    # LangGraph checkpointer (agent state between "proposal ready" and "user decided").
+    # Tests inject an in-memory saver; otherwise `open()` creates a Postgres-backed one.
+    checkpointer: BaseCheckpointSaver[Any] | None = None
+    _pool: Any = field(default=None, repr=False)
+    _kit_agent: Any = field(default=None, repr=False)
+
+    async def open(self) -> None:
+        if self.checkpointer is not None:
+            return
+        from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+        from psycopg.rows import dict_row
+        from psycopg_pool import AsyncConnectionPool
+
+        self._pool = AsyncConnectionPool(
+            self.settings.procrastinate_conninfo,
+            open=False,
+            min_size=1,
+            max_size=4,
+            kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        )
+        await self._pool.open()
+        saver = AsyncPostgresSaver(self._pool)
+        await saver.setup()  # idempotent; LangGraph manages its own checkpoint* tables
+        self.checkpointer = saver
+
+    @property
+    def kit_agent(self) -> Any:
+        if self._kit_agent is None:
+            if self.checkpointer is None:
+                raise RuntimeError("Resources.open() must run before using the kit agent")
+            from app.modules.kits.agent import build_graph
+
+            self._kit_agent = build_graph(self.checkpointer)
+        return self._kit_agent
 
     async def aclose(self) -> None:
         await self.ai.aclose()
+        if self._pool is not None:
+            await self._pool.close()
         await self.db.dispose()
 
 

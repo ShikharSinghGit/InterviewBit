@@ -10,7 +10,7 @@ from app.core.deps import DbDep, client_ip
 from app.core.errors import NotFoundError
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.jobs.schemas import JobOut
-from app.modules.kits import ops, service
+from app.modules.kits import ops, proposals, service
 from app.modules.kits.models import KitVersion, PrepKit
 from app.modules.kits.schedule import ScheduleOut
 from app.modules.kits.schemas import (
@@ -22,6 +22,7 @@ from app.modules.kits.schemas import (
     VersionedRequest,
     VersionOut,
 )
+from app.runtime import Resources
 
 router = APIRouter(tags=["kits"])
 
@@ -136,3 +137,89 @@ async def export_kit(kit_id: uuid.UUID, user: CurrentUser, db: DbDep) -> Respons
             "Cache-Control": "private, no-store",
         },
     )
+
+
+# --------------------------------------------------------------------------- AI proposals (M3b)
+
+
+def _resources(request: Request) -> Resources:
+    res: Resources = request.app.state.resources
+    return res
+
+
+@router.post(
+    "/kits/{kit_id}/proposals",
+    response_model=proposals.CreateProposalOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def create_proposal(
+    kit_id: uuid.UUID,
+    body: proposals.ProposalCreate,
+    user: CurrentUser,
+    request: Request,
+    db: DbDep,
+) -> proposals.CreateProposalOut:
+    """Ask the AI for changes. Nothing changes until the proposal is approved."""
+    p, job = await proposals.create(
+        db, kit_id=kit_id, user_id=user.id, body=body, ip=client_ip(request)
+    )
+    return proposals.CreateProposalOut(
+        proposal=await proposals.to_out(db, p), job=JobOut.model_validate(job)
+    )
+
+
+@router.get("/kits/{kit_id}/proposals", response_model=list[proposals.ProposalOut])
+async def list_proposals(
+    kit_id: uuid.UUID, user: CurrentUser, db: DbDep
+) -> list[proposals.ProposalOut]:
+    await service.get_for_user(db, kit_id, user.id)
+    return [
+        await proposals.to_out(db, p) for p in await proposals.list_for_kit(db, kit_id, user.id)
+    ]
+
+
+@router.get("/proposals/{proposal_id}", response_model=proposals.ProposalOut)
+async def get_proposal(
+    proposal_id: uuid.UUID, user: CurrentUser, db: DbDep
+) -> proposals.ProposalOut:
+    return await proposals.to_out(db, await proposals.get_for_user(db, proposal_id, user.id))
+
+
+@router.post("/proposals/{proposal_id}/approve", response_model=proposals.DecisionOut)
+async def approve_proposal(
+    proposal_id: uuid.UUID,
+    body: proposals.ApproveIn,
+    user: CurrentUser,
+    request: Request,
+    db: DbDep,
+) -> proposals.DecisionOut:
+    p = await proposals.decide(
+        db,
+        _resources(request),
+        proposal_id=proposal_id,
+        user_id=user.id,
+        approve=True,
+        indexes=body.change_indexes,
+        ip=client_ip(request),
+    )
+    kit = await service.get_for_user(db, p.kit_id, user.id)
+    return proposals.DecisionOut(
+        proposal=await proposals.to_out(db, p),
+        kit=(await ops.kit_out(db, kit)).model_dump(mode="json"),
+    )
+
+
+@router.post("/proposals/{proposal_id}/reject", response_model=proposals.DecisionOut)
+async def reject_proposal(
+    proposal_id: uuid.UUID, user: CurrentUser, request: Request, db: DbDep
+) -> proposals.DecisionOut:
+    p = await proposals.decide(
+        db,
+        _resources(request),
+        proposal_id=proposal_id,
+        user_id=user.id,
+        approve=False,
+        indexes=None,
+        ip=client_ip(request),
+    )
+    return proposals.DecisionOut(proposal=await proposals.to_out(db, p))

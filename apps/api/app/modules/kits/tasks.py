@@ -75,3 +75,70 @@ async def generate_kit_task(job_id: str, kit_id: str) -> None:
                     failed.status, failed.error = "failed", message[:500]
                     await db2.commit()
             await reporter.fail(message)
+
+
+@queue_app.task(name="kit.propose", queue="ai", retry=False)
+async def propose_task(job_id: str, proposal_id: str) -> None:
+    """Run the kit-change agent until it pauses for the user's approval (or finishes)."""
+    from app.modules.kits.agent import AgentContext, thread_config
+    from app.modules.kits.models import KitChangeProposal
+    from app.modules.kits.proposals import _delete_thread
+
+    res = get_worker_resources()
+    reporter = JobReporter(res.db.session_factory, uuid.UUID(job_id))
+    try:
+        job = await reporter.start("Thinking about your request")
+    except Exception:
+        log.exception("jobs.start_failed", job_id=job_id)
+        await reporter.fail("The worker could not start this job")
+        raise
+    if job is None:
+        return
+    pid = uuid.UUID(proposal_id)
+    async with res.db.session_factory() as db:
+        proposal = await db.scalar(
+            select(KitChangeProposal).where(
+                KitChangeProposal.id == pid, KitChangeProposal.user_id == job.user_id
+            )
+        )
+        if proposal is None or proposal.status != "generating":
+            await reporter.fail("Proposal not found or already processed")
+            return
+        initial = {
+            "proposal_id": proposal_id,
+            "mode": proposal.mode,
+            "request": proposal.request,
+            "scope": proposal.scope,
+            "attempts": 0,
+        }
+        kit_id = proposal.kit_id
+    context = AgentContext(
+        session_factory=res.db.session_factory,
+        ai=res.ai,
+        user_id=job.user_id,
+        kit_id=kit_id,
+        job_id=job.id,
+        progress=reporter.progress,
+    )
+    try:
+        state = await res.kit_agent.ainvoke(initial, thread_config(pid), context=context)
+    except Exception as exc:
+        message = exc.detail if isinstance(exc, AppError) else "Unexpected error while thinking"
+        if not isinstance(exc, AppError):
+            log.exception("kit.proposal_failed", proposal_id=proposal_id)
+        async with res.db.session_factory() as db:
+            failed = await db.get(KitChangeProposal, pid)
+            if failed is not None:
+                failed.status, failed.error = "failed", message[:500]
+                await db.commit()
+        await _delete_thread(res, pid)
+        await reporter.fail(message)
+        return
+    if state.get("outcome") != "ready":  # finished without needing approval
+        await _delete_thread(res, pid)
+    await reporter.succeed(
+        {"proposal_id": proposal_id, "status": state.get("outcome")},
+        message="Proposal ready for your review"
+        if state.get("outcome") == "ready"
+        else "No changes proposed",
+    )

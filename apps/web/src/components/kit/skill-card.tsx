@@ -3,7 +3,7 @@
 import { closestCenter, DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, GripVertical, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, GripVertical, Pencil, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -23,9 +23,13 @@ type Props = {
   disabled: boolean;
   onOps: (ops: KitOp[], optimisticTopicMove?: { topicId: string; to: number }) => void;
   changedTopicIds: Set<string>;
+  /** Ask the AI for a proposal scoped to this technology or one of its topics. */
+  onAi?: (body: { mode: "regenerate_skill" | "more_questions"; kit_skill_id?: string;
+    topic_id?: string; instructions?: string }) => void;
+  aiBusy?: boolean;
 };
 
-export function SkillCard({ skill, skills, disabled, onOps, changedTopicIds }: Props) {
+export function SkillCard({ skill, skills, disabled, onOps, changedTopicIds, onAi, aiBusy }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: skill.id, data: { type: "skill" }, disabled });
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -109,6 +113,17 @@ export function SkillCard({ skill, skills, disabled, onOps, changedTopicIds }: P
             Optional
           </label>
           <span className="flex-1" />
+          {onAi && (
+            <Button size="sm" variant="ghost" disabled={disabled || aiBusy}
+              onClick={() => {
+                const instructions = window.prompt(`Regenerate the topics for ${skill.name}. Any focus? (optional)`, "");
+                if (instructions !== null) {
+                  onAi({ mode: "regenerate_skill", kit_skill_id: skill.id, instructions: instructions || undefined });
+                }
+              }}>
+              <Sparkles data-icon="inline-start" /> Regenerate with AI
+            </Button>
+          )}
           <Button size="sm" variant="ghost" className="text-destructive" disabled={disabled}
             onClick={() => window.confirm(`Remove ${skill.name} and its ${skill.topics.length} topics? You can restore it from version history.`)
               && onOps([{ op: "remove_skill", kit_skill_id: skill.id } as KitOp])}>
@@ -124,7 +139,8 @@ export function SkillCard({ skill, skills, disabled, onOps, changedTopicIds }: P
                 <TopicRow key={`${t.id}-${t.title}-${t.est_minutes}-${t.priority}-${t.notes ?? ""}`}
                   topic={t} skills={skills} skillId={skill.id} disabled={disabled}
                   onOps={(ops) => onOps(ops)} highlight={changedTopicIds.has(t.id)}
-                  open={openIds.has(t.id)} onToggle={() => toggle(t.id)} />
+                  open={openIds.has(t.id)} onToggle={() => toggle(t.id)}
+                  onMoreQuestions={onAi && !aiBusy ? () => onAi({ mode: "more_questions", topic_id: t.id }) : undefined} />
               ))}
             </ol>
           </SortableContext>

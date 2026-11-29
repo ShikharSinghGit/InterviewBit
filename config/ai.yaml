@@ -48,6 +48,14 @@ purposes:
     num_ctx: 16384
     think: ${LLM_THINK:-false}
 
+  # M3b: kit-change agent (interpret request -> typed change plan; write new content).
+  kit_modification:
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}"]
+    temperature: 0.2
+    timeout_s: 240
+    num_ctx: 16384
+    think: ${LLM_THINK:-false}
+
   mentor_chat:
     chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}"]
     temperature: 0.4

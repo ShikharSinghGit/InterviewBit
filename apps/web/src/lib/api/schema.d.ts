@@ -491,6 +491,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/kits/{kit_id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Proposals */
+        get: operations["list_proposals_api_v1_kits__kit_id__proposals_get"];
+        put?: never;
+        /**
+         * Create Proposal
+         * @description Ask the AI for changes. Nothing changes until the proposal is approved.
+         */
+        post: operations["create_proposal_api_v1_kits__kit_id__proposals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Proposal */
+        get: operations["get_proposal_api_v1_proposals__proposal_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{proposal_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Proposal */
+        post: operations["approve_proposal_api_v1_proposals__proposal_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{proposal_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Proposal */
+        post: operations["reject_proposal_api_v1_proposals__proposal_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -528,6 +600,8 @@ export interface components {
              * @enum {string}
              */
             difficulty: "easy" | "medium" | "hard";
+            /** Key Points */
+            key_points?: string[];
         };
         /** AddSkill */
         AddSkill: {
@@ -557,6 +631,10 @@ export interface components {
             optional: boolean;
             /** Position */
             position?: number | null;
+            /** Rationale */
+            rationale?: string | null;
+            /** Topics */
+            topics?: components["schemas"]["NewTopic"][];
         };
         /** AddTopic */
         AddTopic: {
@@ -592,6 +670,8 @@ export interface components {
             est_minutes: number;
             /** Position */
             position?: number | null;
+            /** Questions */
+            questions?: components["schemas"]["NewQuestion"][];
         };
         /** AnalysisOut */
         AnalysisOut: {
@@ -631,6 +711,14 @@ export interface components {
             skills: components["schemas"]["CandidateSkillOut"][];
             goal_defaults: components["schemas"]["GoalDefaults"];
         };
+        /** ApproveIn */
+        ApproveIn: {
+            /**
+             * Change Indexes
+             * @description Changes to apply; omit to apply all
+             */
+            change_indexes?: number[] | null;
+        };
         /** Body_upload_resume_api_v1_resumes_post */
         Body_upload_resume_api_v1_resumes_post: {
             /**
@@ -656,10 +744,34 @@ export interface components {
             /** Years Used */
             years_used: number | null;
         };
+        /** ChangeImpact */
+        ChangeImpact: {
+            /** Topics Added */
+            topics_added: number;
+            /** Topics Removed */
+            topics_removed: number;
+            /** Questions Added */
+            questions_added: number;
+            /** Questions Removed */
+            questions_removed: number;
+            /** Affected Topic Ids */
+            affected_topic_ids: string[];
+        };
         /** CreateKitOut */
         CreateKitOut: {
             kit: components["schemas"]["KitSummary"];
             job: components["schemas"]["JobOut"];
+        };
+        /** CreateProposalOut */
+        CreateProposalOut: {
+            proposal: components["schemas"]["ProposalOut"];
+            job: components["schemas"]["JobOut"];
+        };
+        /** DecisionOut */
+        DecisionOut: {
+            proposal: components["schemas"]["ProposalOut"];
+            /** Kit */
+            kit?: unknown | null;
         };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
@@ -977,6 +1089,50 @@ export interface components {
             /** Kit Skill Id */
             kit_skill_id?: string | null;
         };
+        /** NewQuestion */
+        NewQuestion: {
+            /** Prompt */
+            prompt: string;
+            /**
+             * Qtype
+             * @default conceptual
+             * @enum {string}
+             */
+            qtype: "conceptual" | "coding" | "system_design" | "behavioral" | "practical";
+            /**
+             * Difficulty
+             * @default medium
+             * @enum {string}
+             */
+            difficulty: "easy" | "medium" | "hard";
+            /** Key Points */
+            key_points?: string[];
+        };
+        /** NewTopic */
+        NewTopic: {
+            /** Title */
+            title: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Priority
+             * @default medium
+             * @enum {string}
+             */
+            priority: "high" | "medium" | "low";
+            /**
+             * Optional
+             * @default false
+             */
+            optional: boolean;
+            /**
+             * Est Minutes
+             * @default 60
+             */
+            est_minutes: number;
+            /** Questions */
+            questions?: components["schemas"]["NewQuestion"][];
+        };
         /** OpsRequest */
         OpsRequest: {
             /** Expected Version */
@@ -1025,6 +1181,83 @@ export interface components {
             description: string;
             /** Technologies */
             technologies: string[];
+        };
+        /** ProposalCreate */
+        ProposalCreate: {
+            /**
+             * Mode
+             * @default request
+             * @enum {string}
+             */
+            mode: "request" | "regenerate_skill" | "more_questions";
+            /** Request */
+            request?: string | null;
+            /** Kit Skill Id */
+            kit_skill_id?: string | null;
+            /** Topic Id */
+            topic_id?: string | null;
+            /** Instructions */
+            instructions?: string | null;
+        };
+        /** ProposalOut */
+        ProposalOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kit Id
+             * Format: uuid
+             */
+            kit_id: string;
+            /** Base Version */
+            base_version: number;
+            /** Mode */
+            mode: string;
+            /** Request */
+            request: string;
+            /** Status */
+            status: string;
+            /** Is Stale */
+            is_stale: boolean;
+            /** Understanding */
+            understanding: string | null;
+            /** Message */
+            message: string | null;
+            /** Changes */
+            changes: components["schemas"]["ProposedChange"][];
+            /** Applied Indexes */
+            applied_indexes: number[];
+            /** Applied Version */
+            applied_version: number | null;
+            /** Error */
+            error: string | null;
+            /** Job Id */
+            job_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+        };
+        /** ProposedChange */
+        ProposedChange: {
+            /** Index */
+            index: number;
+            /** Action */
+            action: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Details */
+            details: string[];
+            /** Reason */
+            reason: string;
+            impact: components["schemas"]["ChangeImpact"];
         };
         /** ProviderHealth */
         ProviderHealth: {
@@ -2290,6 +2523,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_proposals_api_v1_kits__kit_id__proposals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_proposal_api_v1_kits__kit_id__proposals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateProposalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_proposal_api_v1_proposals__proposal_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_proposal_api_v1_proposals__proposal_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_proposal_api_v1_proposals__proposal_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionOut"];
                 };
             };
             /** @description Validation Error */

@@ -23,6 +23,7 @@ from typing import Any  # noqa: E402
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 from asgi_lifespan import LifespanManager  # noqa: E402
+from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 from procrastinate.testing import InMemoryConnector  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
@@ -52,7 +53,13 @@ def make_ai_config(**purpose_overrides: Any) -> AIConfig:
             "providers": {"fake": {"kind": "fake"}},
             "purposes": {
                 name: purpose
-                for name in ("system_check", "mentor_chat", "resume_extraction", "kit_generation")
+                for name in (
+                    "system_check",
+                    "mentor_chat",
+                    "resume_extraction",
+                    "kit_generation",
+                    "kit_modification",
+                )
             },
         }
     )
@@ -94,7 +101,11 @@ def resources(
     registry = ProviderRegistry({"fake": fake_llm}, config.providers)
     ai = AIService(config, registry, recorder=db_run_recorder(database.session_factory))
     return Resources(
-        settings=settings, db=database, ai=ai, storage=LocalStorage(tmp_path / "storage")
+        settings=settings,
+        db=database,
+        ai=ai,
+        storage=LocalStorage(tmp_path / "storage"),
+        checkpointer=InMemorySaver(),
     )
 
 

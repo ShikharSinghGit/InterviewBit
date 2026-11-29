@@ -8,7 +8,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { api, ApiError, errorMessage, type Kit, type KitOp, unwrap } from "./client";
+import {
+  api,
+  ApiError,
+  errorMessage,
+  type Kit,
+  type KitOp,
+  type ProposalCreate,
+  unwrap,
+} from "./client";
 
 export const kitKeys = {
   current: ["kits", "current"] as const,
@@ -111,5 +119,57 @@ export function useSchedule(kit: Kit | null | undefined) {
       unwrap(await api.GET("/api/v1/kits/{kit_id}/schedule", {
         params: { path: { kit_id: kit!.id } },
       })),
+  });
+}
+
+// ------------------------------------------------------------------ AI proposals (M3b)
+
+export const proposalKeys = {
+  list: (kitId: string) => ["kits", kitId, "proposals"] as const,
+};
+
+export function useProposals(kitId: string | undefined) {
+  return useQuery({
+    queryKey: proposalKeys.list(kitId ?? "none"),
+    enabled: Boolean(kitId),
+    queryFn: async () =>
+      unwrap(await api.GET("/api/v1/kits/{kit_id}/proposals", {
+        params: { path: { kit_id: kitId! } },
+      })),
+  });
+}
+
+export function useCreateProposal(kitId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: ProposalCreate) =>
+      unwrap(await api.POST("/api/v1/kits/{kit_id}/proposals", {
+        params: { path: { kit_id: kitId } }, body,
+      })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: proposalKeys.list(kitId) }),
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+}
+
+export function useDecideProposal(kitId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, approve, indexes }: { id: string; approve: boolean; indexes?: number[] }) =>
+      unwrap(approve
+        ? await api.POST("/api/v1/proposals/{proposal_id}/approve", {
+          params: { path: { proposal_id: id } }, body: { change_indexes: indexes ?? null },
+        })
+        : await api.POST("/api/v1/proposals/{proposal_id}/reject", {
+          params: { path: { proposal_id: id } },
+        })),
+    onSuccess: (result) => {
+      if (result.kit) qc.setQueryData(kitKeys.current, result.kit as Kit);
+      void qc.invalidateQueries({ queryKey: kitKeys.versions(kitId) });
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error));
+      void qc.invalidateQueries({ queryKey: kitKeys.current });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: proposalKeys.list(kitId) }),
   });
 }

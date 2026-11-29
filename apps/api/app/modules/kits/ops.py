@@ -236,8 +236,11 @@ def _insert(items: list[Any], item: Any, position: int | None) -> None:
 
 
 class _Applier:
-    def __init__(self, db: AsyncSession, kit: PrepKit, rows: KitRows) -> None:
+    def __init__(
+        self, db: AsyncSession, kit: PrepKit, rows: KitRows, *, source: str = "user"
+    ) -> None:
         self.db, self.kit, self.rows, self.now = db, kit, rows, _now()
+        self.source = source  # "user" for manual edits, "ai" for approved AI proposals
         # Ordered working lists (positions are renumbered at the end).
         self.skill_order = rows.live_skills()
         self.topic_order: dict[uuid.UUID, list[KitTopic]] = defaultdict(list)
@@ -246,6 +249,53 @@ class _Applier:
             self.topic_order[sk.id] = rows.live_topics(sk.id)
             for t in self.topic_order[sk.id]:
                 self.question_order[t.id] = rows.live_questions(t.id)
+
+    # creation helpers ------------------------------------------------------
+    async def _create_topic(
+        self, sk: KitSkill, op: s.AddTopic | s.NewTopic, position: int | None
+    ) -> KitTopic:
+        k = self.kit
+        t = KitTopic(
+            id=self._new_id(),
+            user_id=k.user_id,
+            kit_id=k.id,
+            kit_skill_id=sk.id,
+            title=op.title,
+            description=op.description,
+            priority=op.priority,
+            position=0,
+            is_optional=op.optional,
+            est_minutes=op.est_minutes,
+            content_hash=topic_hash(op.title, op.description),
+            source=self.source,
+        )
+        self.db.add(t)
+        self.rows.topics[t.id] = t
+        _insert(self.topic_order[sk.id], t, position)
+        self.question_order[t.id] = []
+        if op.questions:
+            await self.db.flush()  # topic row before its questions (no ORM relationships)
+            for nq in op.questions:
+                self._create_question(t, nq)
+        return t
+
+    def _create_question(self, t: KitTopic, op: s.AddQuestion | s.NewQuestion) -> None:
+        k = self.kit
+        q = KitQuestion(
+            id=self._new_id(),
+            user_id=k.user_id,
+            kit_id=k.id,
+            topic_id=t.id,
+            prompt=op.prompt,
+            qtype=op.qtype,
+            difficulty=op.difficulty,
+            key_points=list(op.key_points),
+            position=0,
+            source=self.source,
+        )
+        self.db.add(q)
+        self.rows.questions[q.id] = q
+        self.question_order[t.id].append(q)
 
     # lookups ---------------------------------------------------------------
     def skill(self, i: int, sid: uuid.UUID) -> KitSkill:
@@ -291,12 +341,17 @@ class _Applier:
                     priority=op.priority,
                     position=0,
                     is_optional=op.optional,
-                    source="user",
+                    rationale=op.rationale,
+                    source=self.source,
                 )
                 self.db.add(sk)
                 self.rows.skills[sk.id] = sk
                 _insert(self.skill_order, sk, op.position)
                 self.topic_order[sk.id] = []
+                if op.topics:
+                    await self.db.flush()  # skill row before its topics
+                    for nt in op.topics:
+                        await self._create_topic(sk, nt, None)
             case s.UpdateSkill():
                 sk = self.skill(i, op.kit_skill_id)
                 if op.set.name is not None:
@@ -320,24 +375,7 @@ class _Applier:
                 _insert(self.skill_order, sk, op.position)
             case s.AddTopic():
                 sk = self.skill(i, op.kit_skill_id)
-                t = KitTopic(
-                    id=self._new_id(),
-                    user_id=k.user_id,
-                    kit_id=k.id,
-                    kit_skill_id=sk.id,
-                    title=op.title,
-                    description=op.description,
-                    priority=op.priority,
-                    position=0,
-                    is_optional=op.optional,
-                    est_minutes=op.est_minutes,
-                    content_hash=topic_hash(op.title, op.description),
-                    source="user",
-                )
-                self.db.add(t)
-                self.rows.topics[t.id] = t
-                _insert(self.topic_order[sk.id], t, op.position)
-                self.question_order[t.id] = []
+                await self._create_topic(sk, op, op.position)
             case s.UpdateTopic():
                 t = self.topic(i, op.topic_id)
                 patch = op.set.model_dump(exclude_unset=True)
@@ -358,21 +396,7 @@ class _Applier:
                 _insert(self.topic_order[t.kit_skill_id], t, op.position)
             case s.AddQuestion():
                 t = self.topic(i, op.topic_id)
-                q = KitQuestion(
-                    id=self._new_id(),
-                    user_id=k.user_id,
-                    kit_id=k.id,
-                    topic_id=t.id,
-                    prompt=op.prompt,
-                    qtype=op.qtype,
-                    difficulty=op.difficulty,
-                    key_points=[],
-                    position=0,
-                    source="user",
-                )
-                self.db.add(q)
-                self.rows.questions[q.id] = q
-                self.question_order[t.id].append(q)
+                self._create_question(t, op)
             case s.UpdateQuestion():
                 q = self.question(i, op.question_id)
                 for key, value in op.set.model_dump(exclude_unset=True).items():
@@ -456,12 +480,16 @@ async def apply_ops(
     user_id: uuid.UUID,
     request: s.OpsRequest,
     ip: str | None,
+    author: str = "user",
+    commit: bool = True,
 ) -> tuple[PrepKit, list[uuid.UUID]]:
+    """author: "user" (manual edit) or "ai_proposal" (AI changes the user approved).
+    commit=False lets a caller (proposal approval) commit this together with its own writes."""
     kit = await lock_kit(db, kit_id, user_id)
     check_editable(kit, request.expected_version)
     rows = await load_rows(db, kit.id)
     before = {t.id: t.content_hash for t in rows.topics.values() if t.deleted_at is None}
-    applier = _Applier(db, kit, rows)
+    applier = _Applier(db, kit, rows, source="ai" if author == "ai_proposal" else "user")
     for i, op in enumerate(request.ops):
         await applier.apply(i, op)
     applier.finalise_positions()
@@ -469,13 +497,14 @@ async def apply_ops(
         db,
         kit,
         rows,
-        author="user",
+        author=author,
         summary=request.summary or _summarise(request.ops),
         ops=[o.model_dump(mode="json") for o in request.ops],
         before_hashes=before,
         ip=ip,
     )
-    await db.commit()
+    if commit:
+        await db.commit()
     return kit, changed
 
 

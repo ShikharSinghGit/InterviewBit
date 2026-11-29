@@ -2,7 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, ChevronRight, GripVertical, Plus, StickyNote, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, GripVertical, Plus, Sparkles, StickyNote, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -32,9 +32,10 @@ type Props = {
   highlight?: boolean;
   open: boolean;
   onToggle: () => void;
+  onMoreQuestions?: () => void;
 };
 
-export function TopicRow({ topic, skills, skillId, disabled, onOps, highlight, open, onToggle }: Props) {
+export function TopicRow({ topic, skills, skillId, disabled, onOps, highlight, open, onToggle, onMoreQuestions }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: topic.id, data: { type: "topic", skillId }, disabled });
   const [draft, setDraft] = useState({
     title: topic.title, description: topic.description ?? "", priority: topic.priority,
@@ -181,6 +182,11 @@ export function TopicRow({ topic, skills, skillId, disabled, onOps, highlight, o
                   disabled={disabled || question.prompt.trim().length < 5}>
                   <Plus data-icon="inline-start" /> Add question
                 </Button>
+                {onMoreQuestions && (
+                  <Button size="sm" variant="ghost" onClick={onMoreQuestions} disabled={disabled}>
+                    <Sparkles data-icon="inline-start" /> More questions with AI
+                  </Button>
+                )}
               </div>
             </div>
           </div>

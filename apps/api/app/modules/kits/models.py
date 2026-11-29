@@ -173,3 +173,44 @@ class KitQuestion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     source: Mapped[str] = mapped_column(String(10), nullable=False, server_default="ai")
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+PROPOSAL_STATUSES = ("generating", "ready", "applied", "rejected", "stale", "failed", "no_changes")
+PROPOSAL_MODES = ("request", "regenerate_skill", "more_questions")
+
+
+class KitChangeProposal(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """An AI-proposed set of kit changes awaiting the user's decision.
+
+    The LangGraph thread id == proposal id. Its checkpoint (working state) is deleted once the
+    proposal reaches a terminal state; this row is the durable record.
+    """
+
+    __tablename__ = "kit_change_proposals"
+    __table_args__ = (
+        CheckConstraint(f"status IN {PROPOSAL_STATUSES}", name="status_valid"),
+        CheckConstraint(f"mode IN {PROPOSAL_MODES}", name="mode_valid"),
+        Index("ix_kit_change_proposals_kit_id_created_at", "kit_id", "created_at"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kit_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prep_kits.id", ondelete="CASCADE"), nullable=False
+    )
+    base_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    mode: Mapped[str] = mapped_column(String(30), nullable=False)
+    request: Mapped[str] = mapped_column(Text, nullable=False)
+    scope: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    understanding: Mapped[str | None] = mapped_column(Text)
+    message: Mapped[str | None] = mapped_column(Text)
+    changes: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    applied_indexes: Mapped[list[int]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    applied_version: Mapped[int | None] = mapped_column(Integer)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    error: Mapped[str | None] = mapped_column(String(500))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
