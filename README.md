@@ -27,8 +27,12 @@ cd ../web && npm install
 
 ## Run (three terminals)
 
+> `--timeout-graceful-shutdown` matters: progress/chat use long-lived streams (SSE); without a
+> timeout a reload or restart waits for them forever. Clients reconnect or fall back to polling.
+
 ```bash
-cd apps/api && uv run fastapi dev app/main.py --port 8000   # API  → http://localhost:8000/api/docs
+cd apps/api && uv run uvicorn app.main:app --reload --reload-dir app --port 8000 --timeout-graceful-shutdown 3
+                                                           # API  → http://localhost:8000/api/docs
 cd apps/api && uv run python -m app.worker                  # background jobs (AI tasks)
 cd apps/web && npm run dev                                  # web  → http://localhost:3100
 ```

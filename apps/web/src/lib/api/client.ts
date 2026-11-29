@@ -133,3 +133,6 @@ export type AttemptT = Schemas["AttemptOut"];
 export type EvaluationT = Schemas["EvaluationOut"];
 export type InterviewSessionT = Schemas["SessionOut"];
 export type InterviewStart = Schemas["StartIn"];
+export type ProgressDashboard = Schemas["DashboardOut"];
+export type TopicProgressRow = Schemas["TopicRow"];
+export type ReadinessReportT = Schemas["ReportOut"];

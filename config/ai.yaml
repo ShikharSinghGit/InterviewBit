@@ -78,6 +78,13 @@ purposes:
     num_ctx: 8192
     think: ${LLM_THINK:-false}
 
+  # M6: readiness narrative (explains deterministic metrics; never changes them).
+  readiness_report:
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}", "cloud/${CLOUD_LLM_MODEL:-not-configured}"]
+    temperature: 0.3
+    timeout_s: 180
+    think: ${LLM_THINK:-false}
+
   mentor_chat:
     chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}", "cloud/${CLOUD_LLM_MODEL:-not-configured}"]
     temperature: 0.4

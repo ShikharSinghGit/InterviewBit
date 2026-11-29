@@ -3,6 +3,7 @@ export type Step = { title: string; body: string; milestone?: string; done: bool
 
 export function journeySteps(
   hasAnalysis: boolean, hasGoal: boolean, kitApproved = false, hasPractised = false,
+  hasReadinessReport = false,
 ): Step[] {
   return [
     { title: "Upload your resume", body: "PDF or DOCX. We extract skills, experience and projects.",
@@ -14,6 +15,6 @@ export function journeySteps(
     { title: "Practice and get feedback", body: "Questions, mock interviews and rubric-based scoring.",
       done: hasPractised, href: "/practice" },
     { title: "Track your readiness", body: "Progress computed from your real practice history.",
-      milestone: "M6", done: false },
+      done: hasReadinessReport, href: "/progress" },
   ];
 }

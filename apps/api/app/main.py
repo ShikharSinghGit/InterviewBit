@@ -23,6 +23,7 @@ from app.modules.jobs.router import router as jobs_router
 from app.modules.kits.router import router as kits_router
 from app.modules.mentor.router import router as mentor_router
 from app.modules.practice.router import router as practice_router
+from app.modules.progress.router import router as progress_router
 from app.modules.resumes.router import router as resumes_router
 from app.modules.system.router import router as system_router
 from app.runtime import Resources, build_resources
@@ -71,6 +72,7 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     api.include_router(ai_prefs_router)
     api.include_router(practice_router)
     api.include_router(interviews_router)
+    api.include_router(progress_router)
     app.include_router(api)
     return app
 

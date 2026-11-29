@@ -57,6 +57,14 @@ class M5Script:
             )
         if title == "ClarifyOut":
             return json.dumps({"reply": "I mean at the HTTP layer."})
+        if title == "NarrativeOut":
+            return json.dumps(
+                {
+                    "summary": "You are making steady progress.",
+                    "remaining_gaps": ["System design depth"],
+                    "plan_until_interview": ["Practise two design questions"],
+                }
+            )
         if title == "SessionSummaryOut":
             return json.dumps(
                 {

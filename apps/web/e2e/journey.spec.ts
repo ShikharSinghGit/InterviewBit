@@ -206,8 +206,8 @@ test("practice with rubric feedback, then a mock interview with a scored report"
   await page.getByLabel("Your answer").fill(
     "I would explain the core concept, the main trade-offs, and give a concrete example from a production system I worked on.");
   await page.getByRole("button", { name: "Submit answer" }).click();
-  await expect(page.getByText("AI estimate")).toBeVisible({ timeout: 4 * 60_000 });
-  await expect(page.getByRole("list", { name: "Score by criterion" })).toBeVisible();
+  await expect(page.getByText("AI estimate").filter({ visible: true })).toBeVisible({ timeout: 4 * 60_000 });
+  await expect(page.getByRole("list", { name: "Score by criterion" }).filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("button", { name: "Submit answer" })).toBeVisible();
 
@@ -216,18 +216,31 @@ test("practice with rubric feedback, then a mock interview with a scored report"
   await page.getByLabel("Questions").selectOption("2");
   await page.getByLabel("Follow-ups per question").selectOption("0");
   await page.getByRole("button", { name: "Start interview" }).click();
-  const answerBox = page.getByLabel("Your answer");
+  const answerBox = page.getByLabel("Your answer to the interviewer");
   await expect(answerBox).toBeVisible({ timeout: 4 * 60_000 });
   await answerBox.fill("I'd start from the requirements, compare two approaches, and justify the trade-offs with an example.");
   await page.getByRole("button", { name: "Answer", exact: true }).click();
   await expect(answerBox).toBeVisible({ timeout: 4 * 60_000 }); // second question asked
   await page.getByRole("button", { name: "Skip" }).click();
-  await expect(page.getByText("skipped")).toBeVisible({ timeout: 6 * 60_000 });
-  await expect(page.getByText("AI estimate")).toBeVisible();
+  await expect(page.getByText("skipped", { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 6 * 60_000 });
+  await expect(page.getByText("AI estimate").filter({ visible: true }).first()).toBeVisible();
   await page.getByRole("button", { name: /^\d+\s*Q1\./ }).click();
-  await expect(page.getByRole("list", { name: "Score by criterion" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Score by criterion" }).filter({ visible: true })).toBeVisible();
+
+  // M6: progress computed from the stored answers; readiness report; Markdown export.
+  await page.goto("/progress");
+  await expect(page.getByText("Interview readiness (estimate)")).toBeVisible();
+  await expect(page.getByRole("figure", { name: "Readiness" })).toBeVisible();
+  const topics = page.getByRole("table").filter({ hasText: "Next revision" });
+  await expect(topics.getByText(/In progress|Assessed|Needs revision|Practiced|Completed/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Generate report" }).click();
+  await expect(page.getByText(/Ready to start interviewing|Almost ready|Keep preparing|Not enough practice data/))
+    .toBeVisible({ timeout: 4 * 60_000 });
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: /Download \(\.md\)/ }).click();
+  expect((await download).suggestedFilename()).toMatch(/readiness\.md$/);
 
   await page.goto("/dashboard");
-  await expect(page.getByLabel("Done")).toHaveCount(1); // practised (no resume/approval here)
+  await expect(page.getByLabel("Done")).toHaveCount(2); // practised + readiness report
   await deleteAccount(page);
 });

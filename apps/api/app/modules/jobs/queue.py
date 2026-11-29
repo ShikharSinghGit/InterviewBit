@@ -25,5 +25,6 @@ queue_app = procrastinate.App(
         "app.modules.kits.tasks",
         "app.modules.practice.tasks",
         "app.modules.interviews.tasks",
+        "app.modules.progress.tasks",
     ],
 )

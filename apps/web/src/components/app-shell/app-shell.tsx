@@ -44,7 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/mentor", label: "AI mentor", icon: BookOpen },
   { href: "/practice", label: "Practice", icon: MessagesSquare },
   { href: "/interview", label: "Mock interview", icon: Mic },
-  { href: "/progress", label: "Progress", icon: BarChart3, milestone: "M6" },
+  { href: "/progress", label: "Progress", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

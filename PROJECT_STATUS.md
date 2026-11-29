@@ -3,7 +3,7 @@
 _Last updated: 2026-11-29_
 
 ## Current milestone
-**Milestone 5: Practice + mock interviews.** Implemented; M6 (progress & readiness) approved and in progress.
+**Milestone 6: Progress & readiness.** Implemented; M7 (voice interviews) approved and in progress.
 
 ## Completed milestones
 | Milestone | Date | Notes |
@@ -15,9 +15,10 @@ _Last updated: 2026-11-29_
 | M3b: AI kit modification | 2026-11-29 | [ADR-0004](docs/adr/0004-kit-change-agent.md) |
 | M4: AI mentor + cloud option | 2026-11-29 | [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) |
 | M5: Practice + mock interviews | 2026-11-29 | [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) |
+| M6: Progress & readiness | 2026-11-29 | [ADR-0007](docs/adr/0007-progress-and-readiness.md) |
 
 ## Approved decisions
-[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) · [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md)
+[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) · [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) · [ADR-0007](docs/adr/0007-progress-and-readiness.md)
 - 2026-11-29: owner has **no Docker and doesn't plan to use it for now**. All tooling stays native
   (Compose/Colima deferred indefinitely).
 
@@ -33,6 +34,26 @@ Low-risk implementation choices within the approved architecture:
 - M2: target goals are **versioned**: each save creates a new row and deactivates the previous one
   (one active goal per user, partial unique index), so kits (M3) can reference the exact goal.
 - M2: the LLM is told not to extract contact details (data minimisation); analysis is local-only.
+
+## M6 deliverables
+- Progress computed on read from source records (no projection tables): topic status state
+  machine, recency-weighted mastery, spaced-repetition revisions, priority-weighted overall
+  progress, readiness (approved formula) with confidence band, deterministic next actions,
+  "content changed after you practised" → needs revision (closes the M3a promise).
+- Dashboard API with technology / date-range / kit filters; readiness trend recomputed per week
+  from history; score trend; activity; strong/weak; revisions due; mock history.
+- Readiness reports: deterministic verdict + frozen metrics snapshot + AI narrative; Markdown export.
+- UI: Progress page (Recharts, single validated hue, table view per chart, icon+text statuses),
+  dashboard summary (readiness, next steps), practice deep links.
+- Dev fix: API now runs with `--timeout-graceful-shutdown 3` so long SSE streams can't block
+  reloads/restarts (found when the dev server hung on reload).
+
+## M6 verification
+- Backend **186 tests** (pure formulas with hand-calculated values; dashboard from stored data;
+  reproducibility; edit-after-practice flags revision; reports; isolation). Frontend **46**.
+- ruff, mypy --strict, eslint, tsc, build clean. Playwright M5/M6 journey: see next update.
+- M5 E2E finding fixed: hidden (Activity-preserved) pages duplicated an accessible name → the
+  interview answer box now has its own label.
 
 ## M5 deliverables
 - Versioned rubrics (conceptual/coding/system design/behavioral/practical); model scores every

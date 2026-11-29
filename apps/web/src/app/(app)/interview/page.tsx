@@ -179,7 +179,7 @@ function Session({ id, onExit }: { id: string; onExit: () => void }) {
               </div>
             ) : s.waiting_for_candidate && (
               <div className="grid gap-2">
-                <Textarea aria-label="Your answer" rows={5} maxLength={12000} value={text}
+                <Textarea aria-label="Your answer to the interviewer" rows={5} maxLength={12000} value={text}
                   className={cn(s.interview_type === "coding" && "font-mono text-sm")}
                   placeholder="Answer as you would out loud…" onChange={(e) => setText(e.target.value)} />
                 <div className="flex flex-wrap gap-2">

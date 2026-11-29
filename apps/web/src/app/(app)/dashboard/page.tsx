@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useActiveGoal, useMe, useResumes } from "@/lib/api/hooks";
 import { useCurrentKit } from "@/lib/api/kit-hooks";
 import { useAttemptHistory } from "@/lib/api/practice";
+import { useProgress, useReadinessReports } from "@/lib/api/progress";
+import { NextActions, ReadinessCard } from "@/components/progress/widgets";
 import { journeySteps } from "@/lib/progress/journey";
 
 export default function DashboardPage() {
@@ -18,10 +20,12 @@ export default function DashboardPage() {
   const goal = useActiveGoal();
   const kit = useCurrentKit();
   const attempts = useAttemptHistory(null);
+  const progress = useProgress();
+  const reports = useReadinessReports();
   const firstName = me.data?.display_name.split(" ")[0];
   const hasAnalysis = (resumes.data ?? []).some((r) => r.latest_analysis_id);
   const steps = journeySteps(hasAnalysis, Boolean(goal.data), kit.data?.status === "active",
-    (attempts.data?.length ?? 0) > 0);
+    (attempts.data?.length ?? 0) > 0, (reports.data?.length ?? 0) > 0);
   const next = steps.find((s) => !s.done && s.href);
 
   return (
@@ -45,6 +49,20 @@ export default function DashboardPage() {
             </Link>
           </CardContent>
         </Card>
+      )}
+
+      {progress.data && (
+        <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
+          <div className="grid content-start gap-3">
+            <ReadinessCard d={progress.data} compact />
+            <p className="text-sm text-muted-foreground">
+              Overall progress {Math.round(progress.data.overall_progress)}% ·{" "}
+              {progress.data.questions_attempted}/{progress.data.questions_total} questions attempted ·{" "}
+              <Link href="/progress" className="underline underline-offset-4">Full progress</Link>
+            </p>
+          </div>
+          <NextActions d={progress.data} />
+        </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">

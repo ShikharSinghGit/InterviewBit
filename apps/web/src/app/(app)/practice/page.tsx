@@ -3,7 +3,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Mic, RotateCcw, SkipForward, Timer } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 
 import { EvaluationCard } from "@/components/practice/evaluation-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -32,10 +33,12 @@ function useStopwatch(running: boolean, resetKey: string) {
   return seconds;
 }
 
-export default function PracticePage() {
+function PracticeInner() {
   const qc = useQueryClient();
   const kit = useCurrentKit();
-  const [topicId, setTopicId] = useState<string | null>(null);
+  const params = useSearchParams();
+  // Deep link from progress "next steps": /practice?topic=<id>
+  const [topicId, setTopicId] = useState<string | null>(() => params.get("topic"));
   const [nonce, setNonce] = useState(0);
   const [exclude, setExclude] = useState<string | undefined>();
   const question = useNextQuestion(topicId, nonce, exclude);
@@ -164,4 +167,8 @@ export default function PracticePage() {
       )}
     </div>
   );
+}
+
+export default function PracticePage() {
+  return <Suspense><PracticeInner /></Suspense>;
 }

@@ -128,3 +128,12 @@
     @apply font-sans;
   }
 }
+/* Chart tokens (validated: series passes lightness/chroma/3:1 contrast on each surface). */
+:root {
+  --chart-series: #257de0;
+  --chart-surface: var(--card);
+  --chart-grid: color-mix(in oklch, var(--foreground) 10%, transparent);
+}
+.dark {
+  --chart-series: #338ced;
+}

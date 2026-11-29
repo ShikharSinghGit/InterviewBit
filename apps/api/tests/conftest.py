@@ -60,6 +60,7 @@ def make_ai_config(**purpose_overrides: Any) -> AIConfig:
             "kit_modification",
             "answer_evaluation",
             "interviewer",
+            "readiness_report",
         )
     }
     return AIConfig.model_validate(

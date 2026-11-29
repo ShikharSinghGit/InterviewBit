@@ -19,7 +19,12 @@ CONSENT_VERSION = "2026-11-29"
 # Purposes a user may opt into for cloud processing. Resume analysis is deliberately absent:
 # it processes the full resume text, so it always stays on the local model.
 CloudPurpose = Literal[
-    "mentor_chat", "kit_generation", "kit_modification", "answer_evaluation", "interviewer"
+    "mentor_chat",
+    "kit_generation",
+    "kit_modification",
+    "answer_evaluation",
+    "interviewer",
+    "readiness_report",
 ]
 CLOUD_ELIGIBLE: tuple[str, ...] = (
     "mentor_chat",
@@ -27,6 +32,7 @@ CLOUD_ELIGIBLE: tuple[str, ...] = (
     "kit_modification",
     "answer_evaluation",
     "interviewer",
+    "readiness_report",
 )
 LOCAL_ONLY: tuple[str, ...] = ("resume_extraction",)
 

@@ -19,6 +19,7 @@ from app.modules.kits.models import (
 )
 from app.modules.mentor.models import MentorConversation, MentorMessage
 from app.modules.practice.models import Attempt, Evaluation
+from app.modules.progress.models import ReadinessReport
 from app.modules.resumes.models import CandidateSkill, Resume, ResumeAnalysis, Skill
 from app.modules.users.models import User
 
@@ -40,6 +41,7 @@ __all__ = [
     "MentorConversation",
     "MentorMessage",
     "PrepKit",
+    "ReadinessReport",
     "Resume",
     "ResumeAnalysis",
     "SessionTurn",
