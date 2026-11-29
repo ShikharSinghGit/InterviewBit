@@ -65,8 +65,7 @@ Low-risk implementation choices within the approved architecture:
 - E2E needs API + worker running natively first (web is auto-started by Playwright).
 - Hardware: owner states M3 Pro 16 GB (`sysctl` reports Apple M4); owner's spec used for sizing.
 - Safari may reject `Secure` cookies on http://localhost (use Chrome/Firefox or `COOKIE_SECURE=false` locally).
-- **Git:** remote `origin` → github.com/ShikharSinghGit/InterviewBit set up; nothing committed/pushed
-  yet because no git user.name/user.email is configured on this machine.
+- **Git:** pushed to github.com/ShikharSinghGit/InterviewBit (`main`). Repo-local identity: ShikharSinghGit + GitHub noreply email.
 
 ## Pending approvals
 - **Start M3a: Preparation kit & editing** (chunked kit generation job, skill/topic/question
