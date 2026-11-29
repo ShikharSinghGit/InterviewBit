@@ -3,7 +3,7 @@
 _Last updated: 2026-11-29_
 
 ## Current milestone
-**Milestone 3b: AI-assisted kit modification.** Implemented and verified. **Awaiting approval** to start M4 (AI mentor + cloud provider option).
+**Milestone 4: AI mentor + optional cloud provider.** Implemented and verified; M5 (practice + mock interviews) approved and in progress.
 
 ## Completed milestones
 | Milestone | Date | Notes |
@@ -12,10 +12,11 @@ _Last updated: 2026-11-29_
 | M1: Foundation + AI core | 2026-11-29 | Auth, AI provider layer (Ollama), procrastinate jobs, SSE, app shell |
 | M2: Resume analysis | 2026-11-29 | Upload, analysis, claimed vs demonstrated, target goal |
 | M3a: Prep kit & editing | 2026-11-29 | [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) |
-| M3b: AI kit modification | 2026-11-29 | Pending owner review/demo. [ADR-0004](docs/adr/0004-kit-change-agent.md) |
+| M3b: AI kit modification | 2026-11-29 | [ADR-0004](docs/adr/0004-kit-change-agent.md) |
+| M4: AI mentor + cloud option | 2026-11-29 | [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) |
 
 ## Approved decisions
-[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md)
+[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md)
 - 2026-11-29: owner has **no Docker and doesn't plan to use it for now**. All tooling stays native
   (Compose/Colima deferred indefinitely).
 
@@ -31,6 +32,27 @@ Low-risk implementation choices within the approved architecture:
 - M2: target goals are **versioned**: each save creates a new row and deactivates the previous one
   (one active goal per user, partial unique index), so kits (M3) can reference the exact goal.
 - M2: the LLM is told not to extract contact details (data minimisation); analysis is local-only.
+
+## M4 deliverables
+- Streaming AI mentor (SSE over POST): conversations, topic-focused chats ("Ask the mentor" from
+  a kit topic), quick prompts, stop button, safe Markdown (react-markdown, no raw HTML),
+  local/cloud badge per answer; grounded in target, kit areas, topic and gaps (never raw resume).
+- OpenAI-compatible adapter (Groq / Gemini compat / OpenRouter / paid later) as ONE generic
+  `cloud` slot, disabled by default; enabled only via `.env` (`CLOUD_LLM_*`).
+- Central privacy enforcement in AIService: cloud only with per-user consent + per-purpose
+  opt-in; PII redaction for every cloud call; resume analysis local-only; local-first or
+  cloud-first preference; usage table (where requests went, tokens, est. cost).
+- DB-backed per-user rate limits: mentor (8/min, 300/day), AI proposals (20/h), kit generations
+  (10/day), resume uploads (20/day). All configurable.
+- Fixed: `.env` values were not reaching `config/ai.yaml` (bug since M1); empty env values now
+  fall back to defaults; phone-number redaction gap (`+1 (555) …`).
+
+## M4 verification
+- Backend **148 tests** (adapter, enablement, redaction, consent/opt-in, cloud-only-with-consent
+  and always-redacted, streaming/persistence, grounding, failures, rate limit, isolation);
+  ruff + mypy --strict clean. Frontend **36 tests**; eslint + tsc clean.
+- Playwright: new mentor journey passes with the real model (streamed answer, persistence,
+  privacy settings, deletion).
 
 ## M3b deliverables
 - Kit-change agent (LangGraph, 2nd approved agent): interpret → validate (≤1 repair) → expand
@@ -122,7 +144,5 @@ Low-risk implementation choices within the approved architecture:
 - **Git:** pushed to github.com/ShikharSinghGit/InterviewBit (`main`). Repo-local identity: ShikharSinghGit + GitHub noreply email.
 
 ## Pending approvals
-- **Start M4: AI mentor + cloud option**: streaming mentor chat grounded in the kit/analysis,
-  OpenAI-compatible adapter for free-tier cloud providers (opt-in per user, PII redaction,
-  provider shown per answer), consent & AI-preference settings, general rate limiting on AI
-  endpoints. Free cloud tiers will be re-verified against official terms at integration.
+- **Which cloud provider (if any) to enable** for the optional slot: owner's decision; terms to
+  be re-verified at that time. Until then everything runs locally.

@@ -2,11 +2,12 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, ChevronRight, GripVertical, Plus, Sparkles, StickyNote, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, GripVertical, MessageCircleQuestion, Plus, Sparkles, StickyNote, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -135,6 +136,9 @@ export function TopicRow({ topic, skills, skillId, disabled, onOps, highlight, o
                 {skills.filter((s) => s.id !== skillId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             )}
+            <Link href={`/mentor?topic=${topic.id}`} className={buttonVariants({ size: "sm", variant: "ghost" })}>
+              <MessageCircleQuestion data-icon="inline-start" /> Ask the mentor
+            </Link>
             <span className="flex-1" />
             <Button size="sm" variant="ghost" className="text-destructive" disabled={disabled}
               onClick={() => window.confirm(`Remove topic "${topic.title}"? You can restore it from version history.`)

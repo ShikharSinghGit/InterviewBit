@@ -69,7 +69,8 @@ async def analyze_resume_task(job_id: str, resume_id: str) -> None:
             result = await analyse_resume(
                 res.ai,
                 resume.text_content or "",
-                # Personal data: local providers only (cloud requires consent, M4).
+                # Always local-only: resume analysis reads the full resume text, so it is not a
+                # cloud-eligible purpose even with consent (see ai_prefs.LOCAL_ONLY).
                 ctx=AICallContext(user_id=job.user_id, job_id=job.id, sensitivity="personal"),
                 truncated=resume.text_truncated,
                 progress=reporter.progress,

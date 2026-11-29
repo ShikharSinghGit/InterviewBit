@@ -27,6 +27,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.ai.config import AIConfig, ChainRef, PurposeConfig
 from app.ai.providers.base import LLMProvider, ProviderError
+from app.ai.redaction import redact_messages
 from app.ai.registry import ProviderRegistry
 from app.ai.types import AICallContext, LLMChunk, LLMRequest, LLMResponse, Message, ProviderHealth
 from app.core.errors import AppError
@@ -191,13 +192,18 @@ class AIService:
         pcfg = self.config.purpose(purpose)
         errors: list[str] = []
         for ref, provider in self._eligible(purpose, pcfg, ctx, errors):
-            request = self._request(pcfg, ref, messages, json_schema=None)
+            request = self._request(
+                pcfg, ref, messages, json_schema=None, provider=provider, ctx=ctx
+            )
             emitted = False
             loop_started = _now_ms()
             try:
                 async for chunk in provider.stream(request):
                     emitted = True
                     if chunk.done:
+                        chunk = chunk.model_copy(
+                            update={"provider": provider.name, "model": ref.model}
+                        )
                         await self._record_success(
                             purpose,
                             ref,
@@ -236,7 +242,12 @@ class AIService:
         messages: list[Message],
         *,
         json_schema: dict[str, object] | None,
+        provider: LLMProvider | None = None,
+        ctx: AICallContext | None = None,
     ) -> LLMRequest:
+        if provider is not None and provider.locality == "cloud":
+            # Central enforcement: nothing reaches a cloud provider without PII redaction.
+            messages = redact_messages(messages, ctx.redact_terms if ctx else ())
         return LLMRequest(
             model=ref.model,
             messages=messages,
@@ -253,11 +264,17 @@ class AIService:
     ) -> list[tuple[ChainRef, LLMProvider]]:
         eligible = []
         for ref in pcfg.chain:
-            provider = self.registry.get(ref.provider)
+            provider = self.registry.find(ref.provider)
+            if provider is None:
+                errors.append(f"{ref}: skipped (provider not enabled)")
+                continue
             if not self.policy.allowed(provider, ctx):
                 errors.append(f"{ref}: skipped (cloud processing not permitted for this data)")
                 continue
             eligible.append((ref, provider))
+        if ctx.prefer_cloud and ctx.allow_cloud:
+            # User preference: try their consented cloud provider first, local as fallback.
+            eligible.sort(key=lambda pair: pair[1].locality != "cloud")
         return eligible
 
     async def _run_chain(
@@ -281,7 +298,9 @@ class AIService:
                 continue
             try:
                 response = await provider.generate(
-                    self._request(pcfg, ref, messages, json_schema=json_schema)
+                    self._request(
+                        pcfg, ref, messages, json_schema=json_schema, provider=provider, ctx=ctx
+                    )
                 )
             except ProviderError as exc:
                 errors.append(str(exc))

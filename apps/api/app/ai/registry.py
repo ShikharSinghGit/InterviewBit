@@ -28,8 +28,24 @@ def _build_ollama(name: str, cfg: ProviderConfig) -> LLMProvider:
     )
 
 
+def _build_openai_compat(name: str, cfg: ProviderConfig) -> LLMProvider:
+    from app.ai.config import env_values
+    from app.ai.providers.openai_compat import OpenAICompatibleProvider
+
+    if not cfg.base_url:
+        raise ValueError(f"Provider '{name}' (openai_compatible) needs base_url")
+    return OpenAICompatibleProvider(
+        name,
+        cfg.base_url,
+        api_key=(env_values().get(cfg.api_key_env) or None) if cfg.api_key_env else None,
+        locality=cfg.locality or "cloud",
+        structured_output=cfg.structured_output,
+    )
+
+
 PROVIDER_FACTORIES: dict[str, ProviderFactory] = {
     "ollama": _build_ollama,
+    "openai_compatible": _build_openai_compat,
 }
 
 
@@ -64,6 +80,10 @@ class ProviderRegistry:
     def get(self, name: str) -> LLMProvider:
         return self._providers[name]
 
+    def find(self, name: str) -> LLMProvider | None:
+        """None when the provider is disabled in config (e.g. a cloud provider not set up)."""
+        return self._providers.get(name)
+
     def config(self, name: str) -> ProviderConfig:
         return self._configs[name]
 
@@ -82,6 +102,8 @@ class ProviderRegistry:
 def build_registry(config: AIConfig) -> ProviderRegistry:
     providers: dict[str, LLMProvider] = {}
     for name, cfg in config.providers.items():
+        if not cfg.enabled:
+            continue  # chains referencing it simply skip it
         factory = PROVIDER_FACTORIES.get(cfg.kind)
         if factory is None:
             raise ValueError(

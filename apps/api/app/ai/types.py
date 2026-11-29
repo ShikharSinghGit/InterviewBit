@@ -43,6 +43,8 @@ class LLMResponse(BaseModel):
 class LLMChunk(BaseModel):
     text: str = ""
     done: bool = False
+    provider: str | None = None  # set by AIService on the final chunk
+    model: str | None = None
     tokens_in: int | None = None
     tokens_out: int | None = None
     finish_reason: str | None = None
@@ -68,3 +70,5 @@ class AICallContext:
     job_id: uuid.UUID | None = None
     sensitivity: Sensitivity = "personal"
     allow_cloud: bool = False
+    prefer_cloud: bool = False  # user preference; only meaningful when allow_cloud
+    redact_terms: tuple[str, ...] = ()  # user-identifying terms removed before cloud calls

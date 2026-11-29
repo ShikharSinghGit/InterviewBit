@@ -153,3 +153,39 @@ test("prep kit: generate → edit → approve → AI proposal → schedule → h
 
   await deleteAccount(page);
 });
+
+test("AI mentor: streamed local answer, persistence, privacy settings", async ({ page }) => {
+  test.setTimeout(6 * 60_000);
+  await registerUser(page, uniqueEmail());
+
+  await page.getByRole("link", { name: "AI mentor" }).first().click();
+  await page.getByRole("button", { name: "New chat" }).first().click();
+  const box = page.getByLabel("Message the mentor");
+  await box.fill("In one short sentence: what is a Python generator?");
+  await box.press("Enter");
+  // Streams through the Next.js proxy; the stop button exists only while streaming.
+  await expect(page.getByRole("button", { name: "Stop generating" })).toBeVisible();
+  await expect(page.getByText(/local · qwen3:8b/)).toBeVisible({ timeout: 4 * 60_000 });
+  await expect(page.getByText(/generator/i).nth(1)).toBeVisible();
+
+  // Conversation persisted (title from the first message) and survives a reload.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "In one short sentence: what is a Python generator?", exact: true })).toBeVisible();
+  await expect(page.getByText(/local · qwen3:8b/)).toBeVisible();
+
+  // Privacy settings: local by default; cloud needs explicit consent.
+  await page.goto("/settings");
+  await expect(page.getByText("AI & privacy")).toBeVisible();
+  await expect(page.getByText(/No cloud provider is enabled on this server/)).toBeVisible();
+  await page.getByRole("switch", { name: "Allow cloud AI processing" }).click();
+  await expect(page.getByText(/Resume analysis: always local/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save AI preferences" })).toBeDisabled();
+  await expect(page.getByText(/ollama · qwen3:8b/)).toBeVisible(); // usage table shows where data went
+
+  // Delete the conversation, then the account.
+  await page.goto("/mentor");
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: /Delete conversation/ }).first().click({ force: true });
+  await expect(page.getByText("Start a conversation with your mentor.")).toBeVisible();
+  await deleteAccount(page);
+});

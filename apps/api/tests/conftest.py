@@ -48,19 +48,18 @@ VALID_CHECK_JSON = (
 
 def make_ai_config(**purpose_overrides: Any) -> AIConfig:
     purpose = {"chain": ["fake/fake-model"], "temperature": 0, **purpose_overrides}
+    # Every cloud-eligible purpose also lists a fake CLOUD provider after the local one, so
+    # tests can prove it's only used with consent (and only ever receives redacted text).
+    with_cloud = {**purpose, "chain": ["fake/fake-model", "cloudfake/cloud-model"]}
+    purposes = {name: purpose for name in ("system_check", "resume_extraction")}
+    purposes |= {name: with_cloud for name in ("mentor_chat", "kit_generation", "kit_modification")}
     return AIConfig.model_validate(
         {
-            "providers": {"fake": {"kind": "fake"}},
-            "purposes": {
-                name: purpose
-                for name in (
-                    "system_check",
-                    "mentor_chat",
-                    "resume_extraction",
-                    "kit_generation",
-                    "kit_modification",
-                )
+            "providers": {
+                "fake": {"kind": "fake"},
+                "cloudfake": {"kind": "fake", "locality": "cloud"},
             },
+            "purposes": purposes,
         }
     )
 
@@ -94,11 +93,22 @@ def fake_llm() -> FakeLLMProvider:
 
 
 @pytest.fixture
+def cloud_llm() -> FakeLLMProvider:
+    return FakeLLMProvider(
+        "cloudfake", script=lambda _req: "Answer from the cloud provider", locality="cloud"
+    )
+
+
+@pytest.fixture
 def resources(
-    settings: Settings, database: Database, fake_llm: FakeLLMProvider, tmp_path: Any
+    settings: Settings,
+    database: Database,
+    fake_llm: FakeLLMProvider,
+    cloud_llm: FakeLLMProvider,
+    tmp_path: Any,
 ) -> Resources:
     config = make_ai_config()
-    registry = ProviderRegistry({"fake": fake_llm}, config.providers)
+    registry = ProviderRegistry({"fake": fake_llm, "cloudfake": cloud_llm}, config.providers)
     ai = AIService(config, registry, recorder=db_run_recorder(database.session_factory))
     return Resources(
         settings=settings,

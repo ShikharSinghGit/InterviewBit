@@ -7,8 +7,8 @@ import uuid
 import structlog
 from sqlalchemy import select
 
-from app.ai.types import AICallContext
 from app.core.errors import AppError
+from app.modules.ai_prefs import service as ai_prefs
 from app.modules.jobs.queue import queue_app
 from app.modules.jobs.service import JobReporter
 from app.modules.kits import service
@@ -41,11 +41,12 @@ async def generate_kit_task(job_id: str, kit_id: str) -> None:
             return
         try:
             context = await service.build_context(db, kit)
+            call_ctx = await ai_prefs.call_context(db, job.user_id, "kit_generation", job_id=job.id)
             settings = res.settings
             generated = await generate_kit(
                 res.ai,
                 context,
-                call_ctx=AICallContext(user_id=job.user_id, job_id=job.id, sensitivity="personal"),
+                call_ctx=call_ctx,
                 limits=Limits(
                     max_skills=settings.kit_max_skills,
                     max_topics=settings.kit_max_topics_per_skill,
@@ -104,6 +105,7 @@ async def propose_task(job_id: str, proposal_id: str) -> None:
         if proposal is None or proposal.status != "generating":
             await reporter.fail("Proposal not found or already processed")
             return
+        agent_ctx = await ai_prefs.call_context(db, job.user_id, "kit_modification", job_id=job.id)
         initial = {
             "proposal_id": proposal_id,
             "mode": proposal.mode,
@@ -119,6 +121,7 @@ async def propose_task(job_id: str, proposal_id: str) -> None:
         kit_id=kit_id,
         job_id=job.id,
         progress=reporter.progress,
+        call_ctx=agent_ctx,
     )
     try:
         state = await res.kit_agent.ainvoke(initial, thread_config(pid), context=context)

@@ -8,7 +8,7 @@ a terminal state its checkpoint thread is deleted (privacy: the durable record i
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 import structlog
@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import ratelimit
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.modules.audit import service as audit
 from app.modules.jobs import service as jobs
@@ -171,7 +172,13 @@ async def list_for_kit(
 
 
 async def create(
-    db: AsyncSession, *, kit_id: uuid.UUID, user_id: uuid.UUID, body: ProposalCreate, ip: str | None
+    db: AsyncSession,
+    *,
+    kit_id: uuid.UUID,
+    user_id: uuid.UUID,
+    body: ProposalCreate,
+    ip: str | None,
+    proposals_per_hour: int = 20,
 ) -> tuple[KitChangeProposal, BackgroundJob]:
     from app.modules.kits.tasks import propose_task  # avoid import cycle
 
@@ -187,6 +194,14 @@ async def create(
     )
     if busy:
         raise ConflictError("The AI is already working on a proposal for this kit")
+    await ratelimit.enforce(
+        db,
+        KitChangeProposal,
+        user_id=user_id,
+        limit=proposals_per_hour,
+        window=timedelta(hours=1),
+        what="AI change requests",
+    )
     rows = await kit_ops.load_rows(db, kit.id)
     scope: dict[str, Any] = {}
     request = body.request or ""

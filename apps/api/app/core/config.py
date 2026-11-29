@@ -71,6 +71,13 @@ class Settings(BaseSettings):
     kit_max_topics_per_skill: int = Field(default=7, ge=3, le=12)
     kit_questions_per_topic: int = Field(default=2, ge=1, le=5)
 
+    # --- Per-user rate limits on AI-heavy endpoints (DB-backed, survive restarts) ------
+    mentor_messages_per_minute: int = 8
+    mentor_messages_per_day: int = 300
+    proposals_per_hour: int = 20
+    kit_generations_per_day: int = 10
+    resume_uploads_per_day: int = 20
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def procrastinate_conninfo(self) -> str:

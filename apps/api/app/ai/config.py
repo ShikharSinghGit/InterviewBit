@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -21,26 +21,44 @@ from app.ai.types import Locality
 _ENV_PATTERN = re.compile(r"\$\{([A-Z0-9_]+)(?::-([^}]*))?\}")
 
 
-def _interpolate(value: Any) -> Any:
+def env_values() -> dict[str, str]:
+    """Process env + the same .env files Settings reads (process env wins). ai.yaml and API-key
+    lookups use this, so values set only in .env (e.g. LLM_MODEL) are honoured."""
+    from dotenv import dotenv_values
+
+    from app.core.config import API_ROOT, REPO_ROOT
+
+    merged: dict[str, str] = {}
+    for path in (REPO_ROOT / ".env", API_ROOT / ".env"):
+        if path.is_file():
+            merged.update({k: v for k, v in dotenv_values(path).items() if v is not None})
+    merged.update(os.environ)
+    return merged
+
+
+def _interpolate(value: Any, env: dict[str, str]) -> Any:
     if isinstance(value, str):
 
         def repl(m: re.Match[str]) -> str:
             name, default = m.group(1), m.group(2)
-            resolved = os.environ.get(name, default)
+            resolved = env.get(name) or default  # shell ":-": empty counts as unset
             if resolved is None:
                 raise ValueError(f"ai.yaml references ${{{name}}} but it is not set")
             return resolved
 
         return _ENV_PATTERN.sub(repl, value)
     if isinstance(value, list):
-        return [_interpolate(v) for v in value]
+        return [_interpolate(v, env) for v in value]
     if isinstance(value, dict):
-        return {k: _interpolate(v) for k, v in value.items()}
+        return {k: _interpolate(v, env) for k, v in value.items()}
     return value
 
 
 class ProviderConfig(BaseModel):
     kind: str  # adapter type registered in app.ai.registry
+    enabled: bool = True
+    # openai_compatible only: how to request JSON (json_schema | json_object | prompt)
+    structured_output: Literal["json_schema", "json_object", "prompt"] = "json_schema"
     base_url: str | None = None
     api_key_env: str | None = None  # NAME of the env var holding the key (never the key itself)
     locality: Locality | None = None  # override adapter default
@@ -105,4 +123,4 @@ class AIConfig(BaseModel):
 
 def load_ai_config(path: Path) -> AIConfig:
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    return AIConfig.model_validate(_interpolate(raw))
+    return AIConfig.model_validate(_interpolate(raw, env_values()))

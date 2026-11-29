@@ -173,3 +173,25 @@ def test_repo_ai_yaml_is_valid() -> None:
 
     config = load_ai_config(get_settings().ai_config_path)
     assert "system_check" in config.purposes
+
+
+def test_dotenv_values_and_empty_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression: values only in .env must reach ai.yaml; empty values fall back to defaults."""
+    import app.core.config as core_config
+
+    (tmp_path / ".env").write_text("LLM_MODEL=from-dotenv:1b\nCLOUD_LLM_BASE_URL=\n")
+    monkeypatch.setattr(core_config, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(core_config, "API_ROOT", tmp_path / "api")
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.delenv("CLOUD_LLM_BASE_URL", raising=False)
+    cfg = tmp_path / "ai.yaml"
+    cfg.write_text(
+        "providers:\n  ollama:\n    kind: ollama\n"
+        "    base_url: ${CLOUD_LLM_BASE_URL:-http://fallback}\n"
+        "purposes:\n  p:\n    chain: ['ollama/${LLM_MODEL:-default:1b}']\n"
+    )
+    loaded = load_ai_config(cfg)
+    assert str(loaded.purposes["p"].chain[0]) == "ollama/from-dotenv:1b"
+    assert loaded.providers["ollama"].base_url == "http://fallback"
+    monkeypatch.setenv("LLM_MODEL", "from-process-env:2b")  # real env wins over .env
+    assert str(load_ai_config(cfg).purposes["p"].chain[0]) == "ollama/from-process-env:2b"

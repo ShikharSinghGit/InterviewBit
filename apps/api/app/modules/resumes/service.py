@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
 import structlog
@@ -14,6 +15,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import ratelimit
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.storage import StorageProvider
@@ -73,6 +75,14 @@ async def upload(
     if file_type == "docx":
         check_docx_container(data)
 
+    await ratelimit.enforce(
+        db,
+        Resume,
+        user_id=user_id,
+        limit=settings.resume_uploads_per_day,
+        window=timedelta(days=1),
+        what="resume uploads",
+    )
     count = await db.scalar(select(func.count()).where(Resume.user_id == user_id))
     if (count or 0) >= settings.resumes_per_user_limit:
         raise ResumeLimitError(

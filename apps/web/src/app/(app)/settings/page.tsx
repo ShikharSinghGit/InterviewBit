@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { AIPrivacyCard } from "@/components/system/ai-privacy";
 import { AIStatusCard } from "@/components/system/ai-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,8 @@ export default function SettingsPage() {
       </Card>
 
       <AIStatusCard />
+
+      <AIPrivacyCard />
 
       <Card className="border-destructive/40">
         <CardHeader>

@@ -30,7 +30,9 @@ router = APIRouter(tags=["kits"])
 @router.post("/kits", response_model=CreateKitOut, status_code=status.HTTP_202_ACCEPTED)
 async def create_kit(user: CurrentUser, request: Request, db: DbDep) -> CreateKitOut:
     """Generate a new kit from the active target goal (+ latest resume analysis)."""
-    kit, job = await service.create(db, user_id=user.id, ip=client_ip(request))
+    kit, job = await service.create(
+        db, user_id=user.id, ip=client_ip(request), settings=request.app.state.settings
+    )
     return CreateKitOut(kit=KitSummary.model_validate(kit), job=JobOut.model_validate(job))
 
 
@@ -161,7 +163,12 @@ async def create_proposal(
 ) -> proposals.CreateProposalOut:
     """Ask the AI for changes. Nothing changes until the proposal is approved."""
     p, job = await proposals.create(
-        db, kit_id=kit_id, user_id=user.id, body=body, ip=client_ip(request)
+        db,
+        kit_id=kit_id,
+        user_id=user.id,
+        body=body,
+        ip=client_ip(request),
+        proposals_per_hour=request.app.state.settings.proposals_per_hour,
     )
     return proposals.CreateProposalOut(
         proposal=await proposals.to_out(db, p), job=JobOut.model_validate(job)

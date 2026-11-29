@@ -16,13 +16,19 @@ providers:
     keep_alive: ${OLLAMA_KEEP_ALIVE:-10m}
     # locality defaults to "local" for Ollama. Cost is 0 (your own hardware).
 
-  # Example for M4 (adapter not implemented yet; do not enable):
-  # groq:
-  #   kind: openai_compatible
-  #   base_url: https://api.groq.com/openai/v1
-  #   api_key_env: GROQ_API_KEY
-  #   locality: cloud
-  #   requests_per_minute: 25
+  # Optional cloud provider (M4). DISABLED unless CLOUD_LLM_ENABLED=true and an API key is set.
+  # Any OpenAI-compatible endpoint works (see .env.example). Only used for a user's call when
+  # that user has given consent and opted in for that purpose; all text is PII-redacted first.
+  cloud:
+    kind: openai_compatible
+    enabled: ${CLOUD_LLM_ENABLED:-false}
+    base_url: ${CLOUD_LLM_BASE_URL:-https://api.example.invalid/v1}
+    api_key_env: CLOUD_LLM_API_KEY   # the NAME of the env var holding the key
+    locality: cloud
+    structured_output: ${CLOUD_LLM_STRUCTURED_OUTPUT:-json_object}
+    requests_per_minute: ${CLOUD_LLM_RPM:-20}
+    cost_per_1k_input_usd: ${CLOUD_LLM_COST_IN:-0}
+    cost_per_1k_output_usd: ${CLOUD_LLM_COST_OUT:-0}
 
 purposes:
   # Used by the M1 "AI system check" job: small structured-output round trip.
@@ -34,6 +40,7 @@ purposes:
     think: ${LLM_THINK:-false}
 
   # Placeholders wired for upcoming milestones (same default model for now):
+  # Local-only by design: resume analysis never uses the cloud slot (see ai_prefs.LOCAL_ONLY).
   resume_extraction:
     chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}"]
     temperature: 0
@@ -42,7 +49,7 @@ purposes:
     think: ${LLM_THINK:-false}
 
   kit_generation:
-    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}"]
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}", "cloud/${CLOUD_LLM_MODEL:-not-configured}"]
     temperature: 0.3
     timeout_s: 300
     num_ctx: 16384
@@ -50,14 +57,14 @@ purposes:
 
   # M3b: kit-change agent (interpret request -> typed change plan; write new content).
   kit_modification:
-    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}"]
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}", "cloud/${CLOUD_LLM_MODEL:-not-configured}"]
     temperature: 0.2
     timeout_s: 240
     num_ctx: 16384
     think: ${LLM_THINK:-false}
 
   mentor_chat:
-    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}"]
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}", "cloud/${CLOUD_LLM_MODEL:-not-configured}"]
     temperature: 0.4
     timeout_s: 180
     think: ${LLM_THINK:-false}

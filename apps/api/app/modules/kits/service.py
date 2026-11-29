@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import ratelimit
+from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.modules.audit import service as audit
 from app.modules.goals.models import TargetGoal
@@ -46,7 +48,7 @@ def duration_for(goal: TargetGoal) -> int:
 
 
 async def create(
-    db: AsyncSession, *, user_id: uuid.UUID, ip: str | None
+    db: AsyncSession, *, user_id: uuid.UUID, ip: str | None, settings: Settings
 ) -> tuple[PrepKit, BackgroundJob]:
     from app.modules.kits.tasks import generate_kit_task  # avoid import cycle
 
@@ -57,6 +59,14 @@ async def create(
         raise GoalRequiredError("Set your target role first (Resume → Your target).")
     busy = await db.scalar(
         select(PrepKit.id).where(PrepKit.user_id == user_id, PrepKit.status == "generating")
+    )
+    await ratelimit.enforce(
+        db,
+        PrepKit,
+        user_id=user_id,
+        limit=settings.kit_generations_per_day,
+        window=timedelta(days=1),
+        what="kit generations",
     )
     if busy:
         raise ConflictError("A preparation kit is already being generated")

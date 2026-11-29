@@ -74,6 +74,8 @@ class AgentContext:
     job_id: uuid.UUID | None = None
     ip: str | None = None
     progress: ProgressFn = _no_progress
+    # Resolved from the user's AI preferences (cloud consent/opt-in) by the caller.
+    call_ctx: AICallContext | None = None
 
 
 class AgentState(TypedDict, total=False):
@@ -119,7 +121,8 @@ Every change needs a one-sentence reason."""
 
 
 def _ai_ctx(ctx: AgentContext) -> AICallContext:
-    return AICallContext(user_id=ctx.user_id, job_id=ctx.job_id, sensitivity="personal")
+    # Default (no preferences resolved) is local-only.
+    return ctx.call_ctx or AICallContext(user_id=ctx.user_id, job_id=ctx.job_id)
 
 
 async def _load(db: AsyncSession, ctx: AgentContext) -> tuple[PrepKit, kit_ops.KitRows]:
