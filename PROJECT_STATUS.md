@@ -3,7 +3,7 @@
 _Last updated: 2026-11-29_
 
 ## Current milestone
-**Milestone 7: Voice interviews.** Implemented; M8 (vision & visuals) approved and in progress.
+**Milestone 8: Vision & visuals.** Implemented, awaiting approval. Next: M9 (SaaS readiness).
 
 ## Completed milestones
 | Milestone | Date | Notes |
@@ -17,9 +17,10 @@ _Last updated: 2026-11-29_
 | M5: Practice + mock interviews | 2026-11-29 | [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) |
 | M6: Progress & readiness | 2026-11-29 | [ADR-0007](docs/adr/0007-progress-and-readiness.md) |
 | M7: Voice interviews | 2026-11-29 | [ADR-0008](docs/adr/0008-voice-interviews.md) |
+| M8: Vision & visuals | 2026-11-29 | [ADR-0009](docs/adr/0009-vision-and-visuals.md) (awaiting approval) |
 
 ## Approved decisions
-[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) · [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) · [ADR-0007](docs/adr/0007-progress-and-readiness.md) · [ADR-0008](docs/adr/0008-voice-interviews.md)
+[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) · [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) · [ADR-0007](docs/adr/0007-progress-and-readiness.md) · [ADR-0008](docs/adr/0008-voice-interviews.md) · [ADR-0009](docs/adr/0009-vision-and-visuals.md)
 - 2026-11-29: owner has **no Docker and doesn't plan to use it for now**. All tooling stays native
   (Compose/Colima deferred indefinitely).
 
@@ -35,6 +36,27 @@ Low-risk implementation choices within the approved architecture:
 - M2: target goals are **versioned**: each save creates a new row and deactivates the previous one
   (one active goal per user, partial unique index), so kits (M3) can reference the exact goal.
 - M2: the LLM is told not to extract contact details (data minimisation); analysis is local-only.
+
+## M8 deliverables
+- Mentor image questions: attach/paste a PNG/JPEG/WebP; answered by the **local** vision model
+  `qwen2.5vl:7b` (purpose `vision`, local-only by policy). Images are re-encoded, metadata-stripped,
+  downscaled, owner-only, single-use, and deleted with the conversation/account; 30/hour.
+- Mermaid diagrams in mentor answers (strict security level, lazy-loaded, source fallback).
+- Scanned-PDF resumes: OCR fallback (≤3 pages via pdfium + vision model) with a "double-check"
+  warning; `RESUME_OCR_ENABLED` switch; `resumes.text_ocr` flag.
+- Optional topic illustrations: ComfyUI/SDXL adapter + job + gallery UI, **off by default**
+  (`IMAGE_PROVIDER=none`); server-built prompts; Ollama models unloaded first; 20/day.
+- Settings: "Images & diagrams" card. Migrations: `mentor_attachments`, `resumes.text_ocr`,
+  `generated_images`.
+- New dependencies: `mermaid` 12.3.0 (MIT; 11.x pulled a KaTeX advisory), `pypdfium2` declared
+  directly (was already installed via pdfplumber). New local model: `qwen2.5vl:7b` (Apache-2.0).
+
+## M8 verification
+- Backend **215 tests**; frontend **56**; ruff, mypy --strict, eslint, tsc, build clean.
+- Real model: scanned, skewed resume → OCR 8/8 lines word-perfect (~31 s/page incl. load).
+- **Playwright vision E2E passed with real models** (image → qwen2.5vl answer naming the
+  components → Mermaid flowchart rendered as SVG → account deletion).
+- Full E2E suite (7 journeys incl. voice) passed with real models after M7 (19.7 min).
 
 ## M7 deliverables
 - Local speech: mlx-whisper large-v3-turbo (STT, ~1 s warm) and Kokoro ONNX int8 (TTS) behind
@@ -191,7 +213,8 @@ Low-risk implementation choices within the approved architecture:
 - AI proposals take ~1–3 min on the local model; quality depends on the 8B model (every change is reviewed by you).
 - Kit generation takes ~5 min on a local 8B model; large edits are many round trips (≤50 ops/batch).
 - Schedule is computed for 'today'; completion tracking arrives with M5/M6.
-- Scanned/image-only PDFs are rejected (OCR via vision model planned for M8).
+- Scanned PDFs: OCR reads the first 3 pages only; handwriting untested.
+- Image generation untested against a real ComfyUI/SDXL (not installed; needs owner approval).
 - Analysis quality depends on the 8B local model; evidence verification limits hallucinated
   "demonstrated" skills, but summaries/gaps are AI estimates (labelled in the UI).
 - Duplicate-email registration reveals existence (needs email verification + provider, later).
@@ -205,5 +228,7 @@ Low-risk implementation choices within the approved architecture:
 - **Git:** pushed to github.com/ShikharSinghGit/InterviewBit (`main`). Repo-local identity: ShikharSinghGit + GitHub noreply email.
 
 ## Pending approvals
+- **M8 milestone approval.**
+- **Install ComfyUI + SDXL?** (~7 GB, free, OpenRAIL++-M use restrictions) to turn on illustrations.
 - **Which cloud provider (if any) to enable** for the optional slot: owner's decision; terms to
   be re-verified at that time. Until then everything runs locally.

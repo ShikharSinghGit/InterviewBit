@@ -56,6 +56,7 @@ def make_ai_config(**purpose_overrides: Any) -> AIConfig:
     purposes |= {
         name: with_cloud
         for name in (
+            "vision",  # local-only by POLICY (ai_prefs.LOCAL_ONLY); the cloud slot proves it
             "mentor_chat",
             "kit_generation",
             "kit_modification",

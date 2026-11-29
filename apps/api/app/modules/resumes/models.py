@@ -67,6 +67,7 @@ class Resume(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     page_count: Mapped[int | None] = mapped_column(Integer)
     text_content: Mapped[str | None] = mapped_column(Text)
     text_truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    text_ocr: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     latest_job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 
 

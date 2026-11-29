@@ -228,6 +228,15 @@ class AIService:
                 errors.append(str(exc))
         raise AIUnavailableError(self._unavailable_detail(purpose, errors))
 
+    async def free_local_memory(self) -> list[str]:
+        """Ask local providers that support it to unload their models (frees RAM for SDXL)."""
+        freed: list[str] = []
+        for p in self.registry.all().values():
+            unload = getattr(p, "unload_all", None)
+            if unload is not None:
+                freed += await unload()
+        return freed
+
     async def health(self) -> list[ProviderHealth]:
         return [await p.health() for p in self.registry.all().values()]
 

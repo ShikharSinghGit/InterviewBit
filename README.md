@@ -20,6 +20,7 @@ AI-powered, privacy-first interview preparation platform. Local AI by default (O
 cp .env.example .env                     # optional: defaults work locally
 createdb interviewready && createdb interviewready_test
 ollama pull qwen3:8b                     # default model (~5 GB)
+ollama pull qwen2.5vl:7b                 # vision: image questions + scanned-PDF OCR (~6 GB, M8)
 
 cd apps/api && uv sync && uv run alembic upgrade heads   # note: "heads" (app + procrastinate)
 cd ../web && npm install                         # also copies voice-detection assets to public/vad
@@ -65,6 +66,14 @@ Business code requests a *purpose* (e.g. `resume_extraction`), never a model.
 - Different Ollama model: set `LLM_MODEL=gemma3:12b` in `.env` and restart the API + worker.
 - Different provider (future): add an adapter in `apps/api/app/ai/providers/`, register its
   `kind` in `apps/api/app/ai/registry.py`, add a block to `config/ai.yaml`. No business-logic changes.
+
+## Optional: image generation (off by default)
+
+Topic illustrations use a separately running [ComfyUI](https://github.com/comfyanonymous/ComfyUI)
+(GPL-3, driven over HTTP only) with SDXL base 1.0 (~7 GB, CreativeML OpenRAIL++-M). Install
+it yourself, start it on port 8188 with `sd_xl_base_1.0.safetensors` in its checkpoints folder,
+then set `IMAGE_PROVIDER=comfyui` in `.env` and restart the API + worker. Local LLMs are unloaded
+before each image job so both fit in 16 GB. Diagrams don't need this: the mentor draws Mermaid.
 
 ## Database migrations
 

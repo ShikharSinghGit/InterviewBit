@@ -15,6 +15,7 @@ import {
   CSRF_HEADER,
   errorMessage,
   readCookie,
+  type Schemas,
   unwrap,
 } from "./client";
 
@@ -53,15 +54,37 @@ export function createSSEParser() {
   };
 }
 
+export type MentorAttachment = Schemas["AttachmentOut"];
+
+export const attachmentUrl = (conversationId: string, attachmentId: string) =>
+  `/api/v1/mentor/conversations/${conversationId}/attachments/${attachmentId}`;
+
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+
+/** Upload an image to ask about in the next message (server re-encodes and strips metadata). */
+export async function uploadMentorImage(conversationId: string, file: Blob): Promise<MentorAttachment> {
+  const form = new FormData();
+  form.append("file", file, file instanceof File ? file.name : "image.png");
+  const headers = new Headers();
+  const csrf = readCookie(CSRF_COOKIE);
+  if (csrf) headers.set(CSRF_HEADER, csrf);
+  const response = await globalThis.fetch(`/api/v1/mentor/conversations/${conversationId}/attachments`, {
+    method: "POST", body: form, headers, credentials: "same-origin",
+  });
+  const body = await response.json().catch(() => undefined);
+  return unwrap<MentorAttachment>({ data: body, error: body, response });
+}
+
 export async function streamMentorReply(
   conversationId: string, content: string, onEvent: (e: StreamEvent) => void,
-  signal?: AbortSignal,
+  signal?: AbortSignal, imageId?: string | null,
 ): Promise<void> {
   const headers = new Headers({ "Content-Type": "application/json" });
   const csrf = readCookie(CSRF_COOKIE);
   if (csrf) headers.set(CSRF_HEADER, csrf);
   const response = await globalThis.fetch(`/api/v1/mentor/conversations/${conversationId}/messages`, {
-    method: "POST", headers, body: JSON.stringify({ content }), credentials: "same-origin", signal,
+    method: "POST", headers, body: JSON.stringify(imageId ? { content, image_id: imageId } : { content }), credentials: "same-origin", signal,
   });
   if (!response.ok || !response.body) {
     const body = await response.json().catch(() => undefined);

@@ -146,6 +146,22 @@ class OllamaProvider:
         except httpx.TransportError as exc:
             raise ProviderUnavailableError(self.name, f"cannot reach Ollama: {exc}") from exc
 
+    async def unload_all(self) -> list[str]:
+        """Evict loaded models from (unified) memory, e.g. before an image job (best effort)."""
+        try:
+            resp = await self._client.get("/api/ps", timeout=httpx.Timeout(3.0))
+            resp.raise_for_status()
+            names = [m["name"] for m in resp.json().get("models", [])]
+            for name in names:
+                await self._client.post(
+                    "/api/generate",
+                    json={"model": name, "keep_alive": 0},
+                    timeout=httpx.Timeout(30.0),
+                )
+            return names
+        except (httpx.HTTPError, KeyError, ValueError):
+            return []
+
     async def health(self) -> ProviderHealth:
         try:
             resp = await self._client.get("/api/tags", timeout=httpx.Timeout(3.0))

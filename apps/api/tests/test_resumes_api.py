@@ -13,7 +13,13 @@ from app.modules.resumes.models import CandidateSkill, Resume, ResumeAnalysis, S
 from app.modules.resumes.tasks import analyze_resume_task
 from app.runtime import Resources
 from tests.conftest import ClientFactory, LoggedIn, register
-from tests.resume_fixtures import make_docx, make_pdf, scripted_analysis
+from tests.resume_fixtures import (
+    make_docx,
+    make_pdf,
+    make_scanned_pdf,
+    scripted_analysis,
+    scripted_analysis_with_ocr,
+)
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -237,3 +243,58 @@ async def test_per_user_resume_limit(client_factory: ClientFactory, resources: R
         assert second.status_code == 409 and second.json()["type"].endswith("resume_limit")
     finally:
         resources.settings.resumes_per_user_limit = 10
+
+
+async def test_scanned_pdf_is_read_with_local_ocr(
+    client_factory: ClientFactory,
+    fake_llm: FakeLLMProvider,
+    cloud_llm: FakeLLMProvider,
+    resources: Resources,
+) -> None:
+    fake_llm._script = scripted_analysis_with_ocr
+    resources.settings.resume_ocr_max_pages = 2
+    try:
+        alice = await register(client_factory())
+        body = await upload_and_analyse(
+            alice, data=make_scanned_pdf(3), name="scan.pdf", mime="application/pdf"
+        )
+    finally:
+        resources.settings.resume_ocr_max_pages = 3
+    ocr_calls = [r for r in fake_llm.requests if any(m.images for m in r.messages)]
+    assert len(ocr_calls) == 2  # capped pages, one call per page
+    assert "Transcribe page 2" in ocr_calls[1].messages[-1].content
+    assert cloud_llm.requests == []
+    rid = body["resume"]["id"]
+    resume = (await alice.client.get(f"/api/v1/resumes/{rid}")).json()
+    assert resume["status"] == "analyzed", resume
+    analysis = (await alice.client.get(f"/api/v1/resumes/{rid}/analysis")).json()
+    assert any("scanned PDF" in w for w in analysis["warnings"])
+    assert any("only the first part" in w for w in analysis["warnings"])  # 3 pages, 2 read
+
+
+async def test_scanned_pdf_with_unreadable_ocr_fails_clearly(
+    client_factory: ClientFactory, fake_llm: FakeLLMProvider
+) -> None:
+    fake_llm._script = lambda r: "[unclear]" if any(m.images for m in r.messages) else "{}"
+    alice = await register(client_factory())
+    body = await upload_and_analyse(
+        alice, data=make_scanned_pdf(), name="scan.pdf", mime="application/pdf"
+    )
+    resume = (await alice.client.get(f"/api/v1/resumes/{body['resume']['id']}")).json()
+    assert resume["status"] == "failed" and "even with OCR" in resume["error"]
+
+
+async def test_ocr_can_be_disabled(
+    client_factory: ClientFactory, fake_llm: FakeLLMProvider, resources: Resources
+) -> None:
+    resources.settings.resume_ocr_enabled = False
+    try:
+        alice = await register(client_factory())
+        body = await upload_and_analyse(
+            alice, data=make_scanned_pdf(), name="scan.pdf", mime="application/pdf"
+        )
+    finally:
+        resources.settings.resume_ocr_enabled = True
+    resume = (await alice.client.get(f"/api/v1/resumes/{body['resume']['id']}")).json()
+    assert resume["status"] == "failed" and "scanned" in resume["error"]
+    assert not any(any(m.images for m in r.messages) for r in fake_llm.requests)

@@ -64,6 +64,8 @@ class Settings(BaseSettings):
     resume_max_pages: int = 10
     resume_max_chars: int = 30_000  # text sent to the model is capped (context + latency)
     resume_min_chars: int = 200  # less than this = likely scanned/image-only
+    resume_ocr_enabled: bool = True  # scanned PDFs → local vision model (purpose "vision")
+    resume_ocr_max_pages: int = 3  # ~20-60 s per page on a local 7B vision model
     resumes_per_user_limit: int = 10
 
     # --- Preparation kits (generation size bounds: latency on a local model) ------------
@@ -74,6 +76,8 @@ class Settings(BaseSettings):
     # --- Per-user rate limits on AI-heavy endpoints (DB-backed, survive restarts) ------
     mentor_messages_per_minute: int = 8
     mentor_messages_per_day: int = 300
+    mentor_images_per_hour: int = 30
+    mentor_image_max_bytes: int = 8 * 1024 * 1024
     proposals_per_hour: int = 20
     kit_generations_per_day: int = 10
     resume_uploads_per_day: int = 20
@@ -90,6 +94,14 @@ class Settings(BaseSettings):
     transcriptions_per_hour: int = 120
     tts_requests_per_hour: int = 400
     interviews_per_day: int = 10
+
+    # --- Image generation (M8): OFF by default. "comfyui" needs a running ComfyUI + SDXL ------
+    image_provider: str = "none"  # none | comfyui
+    comfyui_url: str = "http://127.0.0.1:8188"
+    image_model: str = "sd_xl_base_1.0.safetensors"  # checkpoint name inside ComfyUI
+    image_steps: int = Field(default=25, ge=1, le=80)
+    image_timeout_s: int = 600
+    image_generations_per_day: int = 20
 
     @computed_field  # type: ignore[prop-decorator]
     @property

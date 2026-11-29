@@ -1,15 +1,17 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Bot, Cloud, Cpu, Loader2, Mic, MicOff, Send, Square, User, Volume2 } from "lucide-react";
+import { Bot, Cloud, Cpu, ImagePlus, Loader2, Mic, MicOff, Send, Square, User, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { type Conversation, errorMessage, type MentorMessage } from "@/lib/api/client";
-import { mentorKeys, streamMentorReply } from "@/lib/api/mentor";
+import { type Conversation, errorMessage } from "@/lib/api/client";
+import {
+  attachmentUrl, IMAGE_MAX_BYTES, IMAGE_TYPES, mentorKeys, streamMentorReply, uploadMentorImage,
+} from "@/lib/api/mentor";
 import { SpeechPlayer } from "@/lib/voice/player";
 import { useVoiceInput } from "@/lib/voice/use-voice-input";
 import { cn } from "@/lib/utils";
@@ -30,12 +32,37 @@ export function ProviderBadge({ provider, model }: { provider: string | null; mo
   );
 }
 
-type Pending = { user: string; reply: string; provider: string | null; model: string | null };
+type Pending = { user: string; reply: string; provider: string | null; model: string | null; image: string | null };
+type Attached = { id: string; preview: string };
 
 export function Chat({ conversation }: { conversation: Conversation }) {
   const qc = useQueryClient();
   const [input, setInput] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
+  const [attached, setAttached] = useState<Attached | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function attach(file: File | Blob | undefined) {
+    if (!file) return;
+    if (!IMAGE_TYPES.includes(file.type)) { toast.error("Only PNG, JPEG or WebP images are supported"); return; }
+    if (file.size > IMAGE_MAX_BYTES) { toast.error("Maximum image size is 8 MB"); return; }
+    setUploading(true);
+    try {
+      const att = await uploadMentorImage(conversation.id, file);
+      if (attached) URL.revokeObjectURL(attached.preview);
+      setAttached({ id: att.id, preview: URL.createObjectURL(file) });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function clearAttachment() {
+    if (attached) URL.revokeObjectURL(attached.preview);
+    setAttached(null);
+  }
   const abortRef = useRef<AbortController | null>(null);
   const [readingId, setReadingId] = useState<string | null>(null);
   const [player] = useState(() => new SpeechPlayer((on) => { if (!on) setReadingId(null); }));
@@ -56,9 +83,11 @@ export function Chat({ conversation }: { conversation: Conversation }) {
 
   async function send(text: string) {
     const content = text.trim();
-    if (!content || pending) return;
+    if (!content || pending || uploading) return;
+    const image = attached;
     setInput("");
-    setPending({ user: content, reply: "", provider: null, model: null });
+    setAttached(null);
+    setPending({ user: content, reply: "", provider: null, model: null, image: image?.preview ?? null });
     const controller = new AbortController();
     abortRef.current = controller;
     try {
@@ -66,7 +95,7 @@ export function Chat({ conversation }: { conversation: Conversation }) {
         if (e.event === "token") setPending((p) => p && { ...p, reply: p.reply + e.data.text });
         if (e.event === "done") setPending((p) => p && { ...p, provider: e.data.provider, model: e.data.model });
         if (e.event === "error") toast.error(e.data.detail);
-      }, controller.signal);
+      }, controller.signal, image?.id);
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) toast.error(errorMessage(e));
     } finally {
@@ -74,13 +103,18 @@ export function Chat({ conversation }: { conversation: Conversation }) {
       await qc.invalidateQueries({ queryKey: mentorKeys.conversation(conversation.id) });
       void qc.invalidateQueries({ queryKey: mentorKeys.list });
       setPending(null);
+      if (image) URL.revokeObjectURL(image.preview);
     }
   }
 
-  const bubbles: (MentorMessage | { id: string; role: string; content: string; status: string;
-    provider: string | null; model: string | null; streaming?: boolean })[] = [...messages];
+  type Bubble = { id: string; role: string; content: string; status: string; provider: string | null;
+    model: string | null; streaming?: boolean; image?: string | null };
+  const bubbles: Bubble[] = messages.map((m) => ({
+    ...m, image: m.attachment_id ? attachmentUrl(conversation.id, m.attachment_id) : null,
+  }));
   if (pending) {
-    bubbles.push({ id: "pending-user", role: "user", content: pending.user, status: "complete", provider: null, model: null });
+    bubbles.push({ id: "pending-user", role: "user", content: pending.user, status: "complete", provider: null,
+      model: null, image: pending.image });
     bubbles.push({ id: "pending-reply", role: "assistant", content: pending.reply, status: "complete",
       provider: pending.provider, model: pending.model, streaming: true });
   }
@@ -106,6 +140,10 @@ export function Chat({ conversation }: { conversation: Conversation }) {
                 <div className={cn("grid min-w-0 max-w-[85%] gap-1.5 rounded-xl px-3.5 py-2.5",
                   mine ? "bg-primary text-primary-foreground" : "border bg-card")}>
                   <span className="sr-only">{mine ? "You" : "Mentor"}:</span>
+                  {m.image && (
+                    // eslint-disable-next-line @next/next/no-img-element -- private, auth-cookie image; not optimisable
+                    <img src={m.image} alt="Image you attached" className="max-h-60 w-auto rounded-md bg-background object-contain" />
+                  )}
                   {mine ? <p className="text-sm whitespace-pre-wrap">{m.content}</p>
                     : m.content ? <Markdown>{m.content}</Markdown>
                       : <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Thinking" />}
@@ -141,8 +179,34 @@ export function Chat({ conversation }: { conversation: Conversation }) {
             </button>
           ))}
         </div>
+        {(attached || uploading) && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {attached ? (
+              <span className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview */}
+                <img src={attached.preview} alt="Image to send" className="size-12 rounded-md border object-cover" />
+                <button type="button" onClick={clearAttachment} aria-label="Remove image"
+                  className="absolute -top-1.5 -right-1.5 rounded-full border bg-background p-0.5 hover:bg-muted">
+                  <X className="size-3" />
+                </button>
+              </span>
+            ) : <Loader2 className="size-4 animate-spin" aria-label="Uploading image" />}
+            <span>Images are read by the <strong>local</strong> vision model only (slower than text answers).</span>
+          </div>
+        )}
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
+          <input ref={fileRef} type="file" accept={IMAGE_TYPES.join(",")} className="hidden"
+            aria-label="Choose an image" data-testid="mentor-image-input"
+            onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ""; }} />
+          <Button type="button" variant="outline" aria-label="Attach an image"
+            disabled={Boolean(pending) || uploading} onClick={() => fileRef.current?.click()}>
+            <ImagePlus />
+          </Button>
           <Textarea aria-label="Message the mentor" rows={2} maxLength={4000} value={input}
+            onPaste={(e) => {
+              const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
+              if (file) { e.preventDefault(); void attach(file); }
+            }}
             placeholder="Ask the mentor… (Enter to send, Shift+Enter for a new line)"
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); } }} />
@@ -158,7 +222,7 @@ export function Chat({ conversation }: { conversation: Conversation }) {
               <Square />
             </Button>
           ) : (
-            <Button type="submit" disabled={!input.trim()} aria-label="Send"><Send /></Button>
+            <Button type="submit" disabled={!input.trim() || uploading} aria-label="Send"><Send /></Button>
           )}
         </form>
         <p className="text-[11px] text-muted-foreground">AI answers can be wrong. Verify important details.</p>

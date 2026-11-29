@@ -17,11 +17,12 @@ from app.modules.kits.models import (
     KitVersion,
     PrepKit,
 )
-from app.modules.mentor.models import MentorConversation, MentorMessage
+from app.modules.mentor.models import MentorAttachment, MentorConversation, MentorMessage
 from app.modules.practice.models import Attempt, Evaluation
 from app.modules.progress.models import ReadinessReport
 from app.modules.resumes.models import CandidateSkill, Resume, ResumeAnalysis, Skill
 from app.modules.users.models import User
+from app.modules.visuals.models import GeneratedImage
 
 __all__ = [
     "AIRun",
@@ -31,6 +32,7 @@ __all__ = [
     "Base",
     "CandidateSkill",
     "Evaluation",
+    "GeneratedImage",
     "InterviewSession",
     "KitChangeProposal",
     "KitQuestion",
@@ -38,6 +40,7 @@ __all__ = [
     "KitTopic",
     "KitVersion",
     "LoginAttempt",
+    "MentorAttachment",
     "MentorConversation",
     "MentorMessage",
     "PrepKit",

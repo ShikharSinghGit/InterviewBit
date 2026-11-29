@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { AIPrivacyCard } from "@/components/system/ai-privacy";
 import { AIStatusCard } from "@/components/system/ai-status";
+import { VisualsStatusCard } from "@/components/system/visuals-status";
 import { VoiceStatusCard } from "@/components/system/voice-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -79,6 +80,7 @@ export default function SettingsPage() {
       <AIPrivacyCard />
 
       <VoiceStatusCard />
+      <VisualsStatusCard />
 
       <Card className="border-destructive/40">
         <CardHeader>

@@ -70,7 +70,10 @@ async def enable_cloud(user: LoggedIn, *, prefer: bool = True) -> httpx.Response
 async def test_preferences_default_local_and_require_consent(client_factory: ClientFactory) -> None:
     alice = await register(client_factory())
     prefs = (await alice.client.get("/api/v1/me/ai-preferences")).json()
-    assert prefs["cloud_enabled"] is False and prefs["local_only_purposes"] == ["resume_extraction"]
+    assert prefs["cloud_enabled"] is False and prefs["local_only_purposes"] == [
+        "resume_extraction",
+        "vision",
+    ]
     no_consent = await alice.client.put(
         "/api/v1/me/ai-preferences",
         headers=alice.csrf,

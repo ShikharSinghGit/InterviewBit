@@ -85,6 +85,14 @@ purposes:
     timeout_s: 180
     think: ${LLM_THINK:-false}
 
+  # M8: vision (diagram/screenshot Q&A, scanned-resume OCR). LOCAL-ONLY by design: images
+  # can contain personal data that text redaction cannot remove.
+  vision:
+    chain: ["ollama/${VISION_MODEL:-qwen2.5vl:7b}"]
+    temperature: 0.2
+    timeout_s: 300
+    num_ctx: 8192
+
   mentor_chat:
     chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}", "cloud/${CLOUD_LLM_MODEL:-not-configured}"]
     temperature: 0.4

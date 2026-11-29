@@ -139,3 +139,24 @@ def scripted_analysis(request: LLMRequest) -> str:
             title, {"ok": True}
         )
     )
+
+
+def make_scanned_pdf(pages: int = 1) -> bytes:
+    """Image-only PDF (no text layer), like a phone scan."""
+    from PIL import Image, ImageDraw
+
+    imgs = []
+    for _ in range(pages):
+        img = Image.new("RGB", (850, 1100), "white")
+        ImageDraw.Draw(img).text((60, 60), "Senior Frontend Engineer", fill="black")
+        imgs.append(img)
+    buf = io.BytesIO()
+    imgs[0].save(buf, "PDF", save_all=True, append_images=imgs[1:])
+    return buf.getvalue()
+
+
+def scripted_analysis_with_ocr(request: LLMRequest) -> str:
+    """Like scripted_analysis, but page images (vision/OCR calls) return the resume text."""
+    if any(m.images for m in request.messages):
+        return "\n".join(RESUME_LINES)
+    return scripted_analysis(request)

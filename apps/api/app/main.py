@@ -26,6 +26,7 @@ from app.modules.practice.router import router as practice_router
 from app.modules.progress.router import router as progress_router
 from app.modules.resumes.router import router as resumes_router
 from app.modules.system.router import router as system_router
+from app.modules.visuals.router import router as visuals_router
 from app.modules.voice.router import router as voice_router
 from app.runtime import Resources, build_resources
 
@@ -75,6 +76,7 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     api.include_router(interviews_router)
     api.include_router(progress_router)
     api.include_router(voice_router)
+    api.include_router(visuals_router)
     app.include_router(api)
     return app
 

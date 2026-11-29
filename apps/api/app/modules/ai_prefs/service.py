@@ -34,7 +34,7 @@ CLOUD_ELIGIBLE: tuple[str, ...] = (
     "interviewer",
     "readiness_report",
 )
-LOCAL_ONLY: tuple[str, ...] = ("resume_extraction",)
+LOCAL_ONLY: tuple[str, ...] = ("resume_extraction", "vision")
 
 
 class PreferencesOut(BaseModel):

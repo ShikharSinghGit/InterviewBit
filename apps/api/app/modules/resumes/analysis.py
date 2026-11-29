@@ -329,12 +329,18 @@ async def analyse_resume(
     *,
     ctx: AICallContext,
     truncated: bool = False,
+    ocr: bool = False,
     progress: ProgressFn = _noop_progress,
 ) -> AnalysisResult:
     started = time.perf_counter()
     warnings = injection_warnings(resume_text)
     if truncated:
         warnings.append("The resume was long; only the first part was analysed.")
+    if ocr:
+        warnings.append(
+            "This looked like a scanned PDF, so its text was read from the page images by the "
+            "local vision model. Double-check names, dates and numbers."
+        )
 
     await progress(15, "Reading your experience and projects")
     profile_res = await ai.generate_structured(

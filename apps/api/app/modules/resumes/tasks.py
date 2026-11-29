@@ -14,12 +14,14 @@ from app.modules.jobs.queue import queue_app
 from app.modules.jobs.service import JobReporter
 from app.modules.resumes import service
 from app.modules.resumes.analysis import analyse_resume
-from app.modules.resumes.files import extract_text
+from app.modules.resumes.files import ExtractedText, ExtractionError, LowTextError, extract_text
 from app.modules.resumes.models import Resume
-from app.runtime import get_worker_resources
+from app.modules.resumes.ocr import ocr_pdf
+from app.runtime import Resources, get_worker_resources
 
 log = structlog.get_logger(__name__)
 EXTRACTION_TIMEOUT_S = 60
+OCR_TIMEOUT_S = 15 * 60  # a few pages through a local vision model
 
 
 @queue_app.task(name=service.RESUME_ANALYZE_KIND, queue="ai", retry=False)
@@ -50,17 +52,24 @@ async def analyze_resume_task(job_id: str, resume_id: str) -> None:
             if resume.text_content is None:
                 data = await res.storage.get(resume.storage_key)
                 settings = res.settings
-                extracted = await asyncio.wait_for(
-                    asyncio.to_thread(
-                        extract_text,
-                        data,
-                        resume.file_type,  # type: ignore[arg-type]
-                        max_pages=settings.resume_max_pages,
-                        max_chars=settings.resume_max_chars,
-                        min_chars=settings.resume_min_chars,
-                    ),
-                    timeout=EXTRACTION_TIMEOUT_S,
-                )
+                try:
+                    extracted = await asyncio.wait_for(
+                        asyncio.to_thread(
+                            extract_text,
+                            data,
+                            resume.file_type,  # type: ignore[arg-type]
+                            max_pages=settings.resume_max_pages,
+                            max_chars=settings.resume_max_chars,
+                            min_chars=settings.resume_min_chars,
+                        ),
+                        timeout=EXTRACTION_TIMEOUT_S,
+                    )
+                except LowTextError:
+                    if resume.file_type != "pdf" or not settings.resume_ocr_enabled:
+                        raise
+                    await reporter.progress(5, "Scanned PDF detected: reading it with local OCR")
+                    extracted = await _ocr(res, data, job.user_id, job.id)
+                    resume.text_ocr = True
                 resume.text_content = extracted.text
                 resume.page_count = extracted.page_count
                 resume.text_truncated = extracted.truncated
@@ -73,6 +82,7 @@ async def analyze_resume_task(job_id: str, resume_id: str) -> None:
                 # cloud-eligible purpose even with consent (see ai_prefs.LOCAL_ONLY).
                 ctx=AICallContext(user_id=job.user_id, job_id=job.id, sensitivity="personal"),
                 truncated=resume.text_truncated,
+                ocr=resume.text_ocr,
                 progress=reporter.progress,
             )
             await reporter.progress(95, "Saving your analysis")
@@ -92,6 +102,29 @@ async def analyze_resume_task(job_id: str, resume_id: str) -> None:
             await db.rollback()
             await _mark_failed(resume_pk, "Unexpected error during analysis")
             await reporter.fail("Unexpected error during analysis")
+
+
+async def _ocr(res: Resources, data: bytes, user_id: uuid.UUID, job_id: uuid.UUID) -> ExtractedText:
+    settings = res.settings
+    text, pages = await asyncio.wait_for(
+        ocr_pdf(
+            res.ai,
+            data,
+            ctx=AICallContext(user_id=user_id, job_id=job_id, sensitivity="personal"),
+            max_pages=settings.resume_ocr_max_pages,
+        ),
+        timeout=OCR_TIMEOUT_S,
+    )
+    if len(text) < settings.resume_min_chars:
+        raise ExtractionError(
+            "This looks like a scanned PDF and too little text could be read from it, even with "
+            "OCR. Please upload a text-based PDF or DOCX."
+        )
+    return ExtractedText(
+        text=text[: settings.resume_max_chars],
+        page_count=pages,
+        truncated=len(text) > settings.resume_max_chars or pages > settings.resume_ocr_max_pages,
+    )
 
 
 async def _mark_failed(resume_id: uuid.UUID, message: str) -> None:

@@ -16,6 +16,8 @@ import type { KitOp, KitSkillT, KitTopicT } from "@/lib/api/client";
 import { formatMinutes } from "@/lib/kit/reorder";
 import { cn } from "@/lib/utils";
 
+import { TopicIllustration } from "./topic-illustration";
+
 const PRIORITIES = ["high", "medium", "low"] as const;
 const QTYPES = ["conceptual", "coding", "system_design", "behavioral", "practical"] as const;
 const DIFFICULTIES = ["easy", "medium", "hard"] as const;
@@ -146,6 +148,7 @@ export function TopicRow({ topic, skills, skillId, disabled, onOps, highlight, o
               <Trash2 data-icon="inline-start" /> Remove topic
             </Button>
           </div>
+          <TopicIllustration topicId={topic.id} />
 
           <div className="grid gap-2">
             <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">

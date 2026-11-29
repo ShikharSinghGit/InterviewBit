@@ -41,6 +41,10 @@ class ExtractionError(AppError):
     status, code, title = 422, "extraction_failed", "Could not read the resume"
 
 
+class LowTextError(ExtractionError):
+    """Parsed fine but almost no text: likely a scanned/image-only document (OCR candidate)."""
+
+
 def safe_filename(name: str | None) -> str:
     """Display-only name: strip paths and control characters, cap length."""
     base = (name or "resume").replace("\\", "/").split("/")[-1]
@@ -148,9 +152,9 @@ def extract_text(
         raw, pages = _extract_docx(data), None
     text = normalise_text(raw)
     if len(text) < min_chars:
-        raise ExtractionError(
-            "Very little text could be read. If this is a scanned/image PDF, please upload a "
-            "text-based PDF or DOCX (OCR support is planned)."
+        raise LowTextError(
+            "Very little text could be read. If this is a scanned/image document, please upload "
+            "a text-based PDF or DOCX (scanned PDFs are read with local OCR when available)."
         )
     truncated = len(text) > max_chars
     return ExtractedText(text=text[:max_chars], page_count=pages, truncated=truncated)

@@ -9,7 +9,9 @@ from app.modules.auth.schemas import DeleteAccountRequest, LoginRequest, MeRespo
 from app.modules.auth.service import AuthService, IssuedSession, RequestMeta
 from app.modules.interviews import service as interview_service
 from app.modules.kits import proposals as kit_proposals
+from app.modules.mentor import service as mentor_service
 from app.modules.resumes import service as resume_service
+from app.modules.visuals import service as visuals_service
 
 router = APIRouter(tags=["auth"])
 
@@ -118,6 +120,8 @@ async def delete_account(
     # Collect file keys BEFORE the cascade removes the rows, delete files AFTER commit.
     keys = await resume_service.storage_keys_for_user(db, user.id)
     keys += await interview_service.voice_storage_keys_for_user(db, user.id)
+    keys += await mentor_service.storage_keys(db, user.id)
+    keys += await visuals_service.storage_keys(db, user.id)
     # Agent checkpoints live outside the cascading tables: purge them explicitly.
     await kit_proposals.purge_user_threads(db, request.app.state.resources, user.id)
     await interview_service.purge_user_threads(db, request.app.state.resources, user.id)

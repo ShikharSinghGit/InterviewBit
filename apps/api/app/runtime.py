@@ -39,6 +39,9 @@ class Resources:
     # Voice engines (heavy): built lazily on first use; tests inject fakes.
     stt: Any = None
     tts: Any = None
+    # Image generation (optional, M8): None = disabled. Tests inject a fake.
+    imagegen: Any = None
+    _imagegen_built: bool = field(default=False, repr=False)
 
     def voice_stt(self) -> Any:
         if self.stt is None:
@@ -57,6 +60,22 @@ class Resources:
                 self.settings.tts_voices_path,
             )
         return self.tts
+
+    def image_generator(self) -> Any:
+        """The configured generator, or None when image generation is disabled."""
+        if self.imagegen is None and not self._imagegen_built:
+            from app.ai.imagegen import build_image_generator
+
+            s = self.settings
+            self.imagegen = build_image_generator(
+                s.image_provider,
+                base_url=s.comfyui_url,
+                model=s.image_model,
+                steps=s.image_steps,
+                timeout_s=s.image_timeout_s,
+            )
+        self._imagegen_built = True
+        return self.imagegen
 
     async def open(self) -> None:
         if self.checkpointer is not None:
