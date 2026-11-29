@@ -6,6 +6,7 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  Mic,
   MessagesSquare,
   Route,
   Settings,
@@ -41,7 +42,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/resume", label: "Resume", icon: FileText },
   { href: "/kit", label: "Prep kit", icon: Route },
   { href: "/mentor", label: "AI mentor", icon: BookOpen },
-  { href: "/practice", label: "Practice", icon: MessagesSquare, milestone: "M5" },
+  { href: "/practice", label: "Practice", icon: MessagesSquare },
+  { href: "/interview", label: "Mock interview", icon: Mic },
   { href: "/progress", label: "Progress", icon: BarChart3, milestone: "M6" },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

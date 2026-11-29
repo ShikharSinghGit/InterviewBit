@@ -657,6 +657,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/practice/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Next Question */
+        get: operations["next_question_api_v1_practice_next_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Attempts */
+        get: operations["list_attempts_api_v1_practice_attempts_get"];
+        put?: never;
+        /** Submit Answer */
+        post: operations["submit_answer_api_v1_practice_attempts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/attempts/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Attempt */
+        get: operations["get_attempt_api_v1_practice_attempts__attempt_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practice/rubrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rubrics
+         * @description Transparency: exactly how answers are scored.
+         */
+        get: operations["rubrics_api_v1_practice_rubrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Interviews */
+        get: operations["list_interviews_api_v1_interviews_get"];
+        put?: never;
+        /** Start Interview */
+        post: operations["start_interview_api_v1_interviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interviews/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Interview */
+        get: operations["get_interview_api_v1_interviews__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interviews/{session_id}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Respond
+         * @description answer | clarify | skip | end. The interviewer replies asynchronously (see job_id).
+         */
+        post: operations["respond_api_v1_interviews__session_id__respond_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -805,6 +932,18 @@ export interface components {
             skills: components["schemas"]["CandidateSkillOut"][];
             goal_defaults: components["schemas"]["GoalDefaults"];
         };
+        /** AnswerIn */
+        AnswerIn: {
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            /** Answer */
+            answer: string;
+            /** Answer Seconds */
+            answer_seconds?: number | null;
+        };
         /** ApproveIn */
         ApproveIn: {
             /**
@@ -812,6 +951,36 @@ export interface components {
              * @description Changes to apply; omit to apply all
              */
             change_indexes?: number[] | null;
+        };
+        /** AttemptOut */
+        AttemptOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Topic Id */
+            topic_id: string | null;
+            /** Question Id */
+            question_id: string | null;
+            /** Context */
+            context: string;
+            /** Qtype */
+            qtype: string;
+            /** Difficulty */
+            difficulty: string;
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** Answer Seconds */
+            answer_seconds: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            evaluation: components["schemas"]["EvaluationOut"] | null;
         };
         /** Body_upload_resume_api_v1_resumes_post */
         Body_upload_resume_api_v1_resumes_post: {
@@ -894,6 +1063,19 @@ export interface components {
             proposal: components["schemas"]["ProposalOut"];
             job: components["schemas"]["JobOut"];
         };
+        /** CriterionOut */
+        CriterionOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Weight */
+            weight: number;
+            /** Score */
+            score: number;
+            /** Justification */
+            justification: string;
+        };
         /** DecisionOut */
         DecisionOut: {
             proposal: components["schemas"]["ProposalOut"];
@@ -913,6 +1095,43 @@ export interface components {
             institution: string;
             /** Year */
             year?: string | null;
+        };
+        /** EvaluationOut */
+        EvaluationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Rubric Key */
+            rubric_key: string;
+            /** Rubric Version */
+            rubric_version: string;
+            /** Criteria */
+            criteria: components["schemas"]["CriterionOut"][];
+            /** Score */
+            score: number;
+            /** Strengths */
+            strengths: string[];
+            /** Missing Concepts */
+            missing_concepts: string[];
+            /** Improved Answer */
+            improved_answer: string | null;
+            /** Next Step */
+            next_step: string | null;
+            /** Flags */
+            flags: string[];
+            /** Source */
+            source: string;
+            /** Is Validated */
+            is_validated: boolean;
+            /** Model */
+            model: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** GapOut */
         GapOut: {
@@ -1297,12 +1516,37 @@ export interface components {
             /** Summary */
             summary?: string | null;
         };
+        /** PracticeQuestionOut */
+        PracticeQuestionOut: {
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            /** Topic Title */
+            topic_title: string;
+            /** Skill Name */
+            skill_name: string;
+            /** Prompt */
+            prompt: string;
+            /** Qtype */
+            qtype: string;
+            /** Difficulty */
+            difficulty: string;
+            /** Attempts */
+            attempts: number;
+        };
         /** PreferencesIn */
         PreferencesIn: {
             /** Cloud Enabled */
             cloud_enabled: boolean;
             /** Cloud Purposes */
-            cloud_purposes?: ("mentor_chat" | "kit_generation" | "kit_modification")[];
+            cloud_purposes?: ("mentor_chat" | "kit_generation" | "kit_modification" | "answer_evaluation" | "interviewer")[];
             /**
              * Prefer Cloud
              * @default false
@@ -1555,6 +1799,19 @@ export interface components {
              */
             topic_id: string;
         };
+        /** RespondIn */
+        RespondIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "answer" | "clarify" | "skip" | "end";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
         /** ResumeOut */
         ResumeOut: {
             /**
@@ -1672,6 +1929,45 @@ export interface components {
             /** Completion Criteria */
             completion_criteria: string[];
         };
+        /** SessionOut */
+        SessionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Interview Type */
+            interview_type: string;
+            /** Status */
+            status: string;
+            /** Question Budget */
+            question_budget: number;
+            /** Max Followups */
+            max_followups: number;
+            /** Start Difficulty */
+            start_difficulty: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Waiting For Candidate */
+            waiting_for_candidate: boolean;
+            /** Overall Score */
+            overall_score: number | null;
+            /** Report */
+            report: {
+                [key: string]: unknown;
+            };
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Turns */
+            turns?: components["schemas"]["TurnOut"][];
+        };
         /** SetDuration */
         SetDuration: {
             /**
@@ -1715,6 +2011,40 @@ export interface components {
             /** Optional */
             optional?: boolean | null;
         };
+        /** StartIn */
+        StartIn: {
+            /**
+             * Interview Type
+             * @default technical
+             * @enum {string}
+             */
+            interview_type: "technical" | "coding" | "system_design" | "behavioral";
+            /**
+             * Questions
+             * @default 4
+             */
+            questions: number;
+            /**
+             * Max Followups
+             * @default 1
+             */
+            max_followups: number;
+            /**
+             * Difficulty
+             * @default medium
+             * @enum {string}
+             */
+            difficulty: "easy" | "medium" | "hard";
+        };
+        /** SubmitOut */
+        SubmitOut: {
+            attempt: components["schemas"]["AttemptOut"];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
         /** TopicOut */
         TopicOut: {
             /**
@@ -1755,6 +2085,24 @@ export interface components {
             est_minutes?: number | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** TurnOut */
+        TurnOut: {
+            /** Seq */
+            seq: number;
+            /** Role */
+            role: string;
+            /** Kind */
+            kind: string;
+            /** Content */
+            content: string;
+            /** Question Index */
+            question_index: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** UpdateQuestion */
         UpdateQuestion: {
@@ -3139,6 +3487,275 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_question_api_v1_practice_next_get: {
+        parameters: {
+            query?: {
+                topic_id?: string | null;
+                exclude?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_attempts_api_v1_practice_attempts_get: {
+        parameters: {
+            query?: {
+                topic_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_answer_api_v1_practice_attempts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_attempt_api_v1_practice_attempts__attempt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rubrics_api_v1_practice_rubrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    list_interviews_api_v1_interviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"][];
+                };
+            };
+        };
+    };
+    start_interview_api_v1_interviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_interview_api_v1_interviews__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    respond_api_v1_interviews__session_id__respond_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RespondIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
             /** @description Validation Error */

@@ -63,6 +63,21 @@ purposes:
     num_ctx: 16384
     think: ${LLM_THINK:-false}
 
+  # M5: answer grading (temperature 0 for consistency) and the mock interviewer.
+  answer_evaluation:
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}", "cloud/${CLOUD_LLM_MODEL:-not-configured}"]
+    temperature: 0
+    timeout_s: 240
+    num_ctx: 8192
+    think: ${LLM_THINK:-false}
+
+  interviewer:
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}", "cloud/${CLOUD_LLM_MODEL:-not-configured}"]
+    temperature: 0.4
+    timeout_s: 180
+    num_ctx: 8192
+    think: ${LLM_THINK:-false}
+
   mentor_chat:
     chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}", "cloud/${CLOUD_LLM_MODEL:-not-configured}"]
     temperature: 0.4

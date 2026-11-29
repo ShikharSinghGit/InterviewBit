@@ -7,6 +7,7 @@ from app.modules.ai_prefs.models import UserAIPreferences
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import LoginAttempt, UserSession
 from app.modules.goals.models import TargetGoal
+from app.modules.interviews.models import InterviewSession, SessionTurn
 from app.modules.jobs.models import BackgroundJob
 from app.modules.kits.models import (
     KitChangeProposal,
@@ -17,15 +18,19 @@ from app.modules.kits.models import (
     PrepKit,
 )
 from app.modules.mentor.models import MentorConversation, MentorMessage
+from app.modules.practice.models import Attempt, Evaluation
 from app.modules.resumes.models import CandidateSkill, Resume, ResumeAnalysis, Skill
 from app.modules.users.models import User
 
 __all__ = [
     "AIRun",
+    "Attempt",
     "AuditLog",
     "BackgroundJob",
     "Base",
     "CandidateSkill",
+    "Evaluation",
+    "InterviewSession",
     "KitChangeProposal",
     "KitQuestion",
     "KitSkill",
@@ -37,6 +42,7 @@ __all__ = [
     "PrepKit",
     "Resume",
     "ResumeAnalysis",
+    "SessionTurn",
     "Skill",
     "TargetGoal",
     "User",

@@ -52,7 +52,16 @@ def make_ai_config(**purpose_overrides: Any) -> AIConfig:
     # tests can prove it's only used with consent (and only ever receives redacted text).
     with_cloud = {**purpose, "chain": ["fake/fake-model", "cloudfake/cloud-model"]}
     purposes = {name: purpose for name in ("system_check", "resume_extraction")}
-    purposes |= {name: with_cloud for name in ("mentor_chat", "kit_generation", "kit_modification")}
+    purposes |= {
+        name: with_cloud
+        for name in (
+            "mentor_chat",
+            "kit_generation",
+            "kit_modification",
+            "answer_evaluation",
+            "interviewer",
+        )
+    }
     return AIConfig.model_validate(
         {
             "providers": {

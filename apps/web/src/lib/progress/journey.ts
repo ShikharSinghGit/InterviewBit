@@ -1,7 +1,9 @@
 /** Dashboard journey: derived from persisted backend state, never stored separately. */
 export type Step = { title: string; body: string; milestone?: string; done: boolean; href?: string };
 
-export function journeySteps(hasAnalysis: boolean, hasGoal: boolean, kitApproved = false): Step[] {
+export function journeySteps(
+  hasAnalysis: boolean, hasGoal: boolean, kitApproved = false, hasPractised = false,
+): Step[] {
   return [
     { title: "Upload your resume", body: "PDF or DOCX. We extract skills, experience and projects.",
       done: hasAnalysis, href: "/resume" },
@@ -10,7 +12,7 @@ export function journeySteps(hasAnalysis: boolean, hasGoal: boolean, kitApproved
     { title: "Approve your preparation kit", body: "A topic-by-topic plan you can edit at any time.",
       done: kitApproved, href: "/kit" },
     { title: "Practice and get feedback", body: "Questions, mock interviews and rubric-based scoring.",
-      milestone: "M5", done: false },
+      done: hasPractised, href: "/practice" },
     { title: "Track your readiness", body: "Progress computed from your real practice history.",
       milestone: "M6", done: false },
   ];

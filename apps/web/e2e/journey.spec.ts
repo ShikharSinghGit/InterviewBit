@@ -189,3 +189,45 @@ test("AI mentor: streamed local answer, persistence, privacy settings", async ({
   await expect(page.getByText("Start a conversation with your mentor.")).toBeVisible();
   await deleteAccount(page);
 });
+
+test("practice with rubric feedback, then a mock interview with a scored report", async ({ page, context }) => {
+  test.setTimeout(20 * 60_000);
+  await registerUser(page, uniqueEmail());
+  const csrf = (await context.cookies()).find((c) => c.name === "ir_csrf")?.value ?? "";
+  await page.request.put("/api/v1/goals/active", { headers: { "X-CSRF-Token": csrf },
+    data: { target_role: "Backend Engineer", target_level: "mid", years_experience: 4 } });
+  await page.goto("/kit");
+  await page.getByRole("button", { name: "Generate my kit" }).click();
+  await expect(page.getByText("Draft · needs your approval")).toBeVisible({ timeout: 9 * 60_000 });
+
+  // Practice: answer → rubric feedback → retry.
+  await page.getByRole("link", { name: "Practice" }).first().click();
+  await expect(page.getByLabel("Your answer")).toBeVisible();
+  await page.getByLabel("Your answer").fill(
+    "I would explain the core concept, the main trade-offs, and give a concrete example from a production system I worked on.");
+  await page.getByRole("button", { name: "Submit answer" }).click();
+  await expect(page.getByText("AI estimate")).toBeVisible({ timeout: 4 * 60_000 });
+  await expect(page.getByRole("list", { name: "Score by criterion" })).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: "Submit answer" })).toBeVisible();
+
+  // Mock interview: 2 questions, no follow-ups; answer one, skip one → scored report.
+  await page.getByRole("link", { name: "Mock interview" }).first().click();
+  await page.getByLabel("Questions").selectOption("2");
+  await page.getByLabel("Follow-ups per question").selectOption("0");
+  await page.getByRole("button", { name: "Start interview" }).click();
+  const answerBox = page.getByLabel("Your answer");
+  await expect(answerBox).toBeVisible({ timeout: 4 * 60_000 });
+  await answerBox.fill("I'd start from the requirements, compare two approaches, and justify the trade-offs with an example.");
+  await page.getByRole("button", { name: "Answer", exact: true }).click();
+  await expect(answerBox).toBeVisible({ timeout: 4 * 60_000 }); // second question asked
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.getByText("skipped")).toBeVisible({ timeout: 6 * 60_000 });
+  await expect(page.getByText("AI estimate")).toBeVisible();
+  await page.getByRole("button", { name: /^\d+\s*Q1\./ }).click();
+  await expect(page.getByRole("list", { name: "Score by criterion" })).toBeVisible();
+
+  await page.goto("/dashboard");
+  await expect(page.getByLabel("Done")).toHaveCount(1); // practised (no resume/approval here)
+  await deleteAccount(page);
+});

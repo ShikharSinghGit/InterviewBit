@@ -35,6 +35,7 @@ class Resources:
     checkpointer: BaseCheckpointSaver[Any] | None = None
     _pool: Any = field(default=None, repr=False)
     _kit_agent: Any = field(default=None, repr=False)
+    _interview_agent: Any = field(default=None, repr=False)
 
     async def open(self) -> None:
         if self.checkpointer is not None:
@@ -64,6 +65,16 @@ class Resources:
 
             self._kit_agent = build_graph(self.checkpointer)
         return self._kit_agent
+
+    @property
+    def interview_agent(self) -> Any:
+        if self._interview_agent is None:
+            if self.checkpointer is None:
+                raise RuntimeError("Resources.open() must run before using the interviewer")
+            from app.modules.interviews.agent import build_graph
+
+            self._interview_agent = build_graph(self.checkpointer)
+        return self._interview_agent
 
     async def aclose(self) -> None:
         await self.ai.aclose()

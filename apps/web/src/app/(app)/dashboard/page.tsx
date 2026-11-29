@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActiveGoal, useMe, useResumes } from "@/lib/api/hooks";
 import { useCurrentKit } from "@/lib/api/kit-hooks";
+import { useAttemptHistory } from "@/lib/api/practice";
 import { journeySteps } from "@/lib/progress/journey";
 
 export default function DashboardPage() {
@@ -16,9 +17,11 @@ export default function DashboardPage() {
   const resumes = useResumes();
   const goal = useActiveGoal();
   const kit = useCurrentKit();
+  const attempts = useAttemptHistory(null);
   const firstName = me.data?.display_name.split(" ")[0];
   const hasAnalysis = (resumes.data ?? []).some((r) => r.latest_analysis_id);
-  const steps = journeySteps(hasAnalysis, Boolean(goal.data), kit.data?.status === "active");
+  const steps = journeySteps(hasAnalysis, Boolean(goal.data), kit.data?.status === "active",
+    (attempts.data?.length ?? 0) > 0);
   const next = steps.find((s) => !s.done && s.href);
 
   return (

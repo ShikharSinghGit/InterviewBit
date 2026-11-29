@@ -3,7 +3,7 @@
 _Last updated: 2026-11-29_
 
 ## Current milestone
-**Milestone 4: AI mentor + optional cloud provider.** Implemented and verified; M5 (practice + mock interviews) approved and in progress.
+**Milestone 5: Practice + mock interviews.** Implemented; M6 (progress & readiness) approved and in progress.
 
 ## Completed milestones
 | Milestone | Date | Notes |
@@ -14,9 +14,10 @@ _Last updated: 2026-11-29_
 | M3a: Prep kit & editing | 2026-11-29 | [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) |
 | M3b: AI kit modification | 2026-11-29 | [ADR-0004](docs/adr/0004-kit-change-agent.md) |
 | M4: AI mentor + cloud option | 2026-11-29 | [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) |
+| M5: Practice + mock interviews | 2026-11-29 | [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) |
 
 ## Approved decisions
-[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md)
+[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) · [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md)
 - 2026-11-29: owner has **no Docker and doesn't plan to use it for now**. All tooling stays native
   (Compose/Colima deferred indefinitely).
 
@@ -32,6 +33,22 @@ Low-risk implementation choices within the approved architecture:
 - M2: target goals are **versioned**: each save creates a new row and deactivates the previous one
   (one active goal per user, partial unique index), so kits (M3) can reference the exact goal.
 - M2: the LLM is told not to extract contact details (data minimisation); analysis is local-only.
+
+## M5 deliverables
+- Versioned rubrics (conceptual/coding/system design/behavioral/practical); model scores every
+  criterion 0–4 (schema-enforced), backend computes the 0–100 score; non-answers auto-0;
+  injection flagged; all scores labelled AI estimates (`is_validated=false`).
+- Practice mode: least-practised-first question picking, topic filter, timer, background
+  evaluation with progress, criterion breakdown, improved answer, retry / next.
+- Mock interviewer (LangGraph agent #1): kit-based topics, follow-ups, adaptive difficulty,
+  clarify/skip/end, background turns, post-interview rubric evaluation + summary report.
+- Attempts + evaluations persisted append-only (raw history for M6 progress).
+- Eval dataset v1 + runner: qwen3:8b 15/16 answers within the human-labelled band (94%).
+
+## M5 verification
+- Backend **167 tests**; frontend **40 tests**; ruff, mypy --strict, eslint, tsc, build clean.
+- Playwright M5 journey (real model): see next status update.
+- Known: one unreproduced backend test failure seen once (8 subsequent full runs passed); watching.
 
 ## M4 deliverables
 - Streaming AI mentor (SSE over POST): conversations, topic-focused chats ("Ask the mentor" from

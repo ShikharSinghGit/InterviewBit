@@ -18,8 +18,16 @@ from app.modules.users.models import User
 CONSENT_VERSION = "2026-11-29"
 # Purposes a user may opt into for cloud processing. Resume analysis is deliberately absent:
 # it processes the full resume text, so it always stays on the local model.
-CloudPurpose = Literal["mentor_chat", "kit_generation", "kit_modification"]
-CLOUD_ELIGIBLE: tuple[str, ...] = ("mentor_chat", "kit_generation", "kit_modification")
+CloudPurpose = Literal[
+    "mentor_chat", "kit_generation", "kit_modification", "answer_evaluation", "interviewer"
+]
+CLOUD_ELIGIBLE: tuple[str, ...] = (
+    "mentor_chat",
+    "kit_generation",
+    "kit_modification",
+    "answer_evaluation",
+    "interviewer",
+)
 LOCAL_ONLY: tuple[str, ...] = ("resume_extraction",)
 
 

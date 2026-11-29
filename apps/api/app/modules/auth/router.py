@@ -7,6 +7,7 @@ from app.core.deps import DbDep, SettingsDep, StorageDep, client_ip, require_jso
 from app.modules.auth.dependencies import AuthDep, CurrentUser
 from app.modules.auth.schemas import DeleteAccountRequest, LoginRequest, MeResponse, RegisterRequest
 from app.modules.auth.service import AuthService, IssuedSession, RequestMeta
+from app.modules.interviews import service as interview_service
 from app.modules.kits import proposals as kit_proposals
 from app.modules.resumes import service as resume_service
 
@@ -118,6 +119,7 @@ async def delete_account(
     keys = await resume_service.storage_keys_for_user(db, user.id)
     # Agent checkpoints live outside the cascading tables: purge them explicitly.
     await kit_proposals.purge_user_threads(db, request.app.state.resources, user.id)
+    await interview_service.purge_user_threads(db, request.app.state.resources, user.id)
     await AuthService(db, settings).delete_account(user, body.password, ip=client_ip(request))
     for key in keys:
         await storage.delete(key)

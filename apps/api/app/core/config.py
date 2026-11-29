@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     proposals_per_hour: int = 20
     kit_generations_per_day: int = 10
     resume_uploads_per_day: int = 20
+    practice_attempts_per_hour: int = 60
+    interviews_per_day: int = 10
 
     @computed_field  # type: ignore[prop-decorator]
     @property
