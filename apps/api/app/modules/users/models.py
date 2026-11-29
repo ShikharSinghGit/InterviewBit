@@ -26,6 +26,9 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False, server_default="user")
+    # Plan id from config/plans.yaml (M9). Assigned by an admin; unknown ids fall back to the
+    # default plan. A future payment provider would set this from its subscription webhook.
+    plan: Mapped[str] = mapped_column(String(40), nullable=False, server_default="free")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(

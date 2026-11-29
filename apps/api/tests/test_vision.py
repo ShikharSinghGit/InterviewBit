@@ -11,8 +11,9 @@ from PIL import Image
 
 from app.ai.images import InvalidImageError, sanitize, sniff
 from app.ai.providers.fake import FakeLLMProvider
+from app.modules.plans.config import PlansConfig
 from app.runtime import Resources
-from tests.conftest import ClientFactory, LoggedIn, register
+from tests.conftest import ClientFactory, LoggedIn, register, set_limit
 from tests.test_mentor import enable_cloud, mentor_script, new_conv, parse_sse
 
 
@@ -163,15 +164,14 @@ async def test_attachments_are_owner_only(client_factory: ClientFactory) -> None
     assert r.status_code == 404
 
 
-async def test_image_upload_rate_limit(client_factory: ClientFactory, resources: Resources) -> None:
+async def test_image_upload_rate_limit(
+    client_factory: ClientFactory, resources: Resources, plans: PlansConfig
+) -> None:
     alice = await register(client_factory())
     conv = await new_conv(alice)
-    resources.settings.mentor_images_per_hour = 1
-    try:
-        assert (await upload(alice, conv["id"], make_image())).status_code == 201
-        assert (await upload(alice, conv["id"], make_image())).status_code == 429
-    finally:
-        resources.settings.mentor_images_per_hour = 30
+    set_limit(plans, "mentor_images", "hour", 1)
+    assert (await upload(alice, conv["id"], make_image())).status_code == 201
+    assert (await upload(alice, conv["id"], make_image())).status_code == 429
 
 
 async def test_files_deleted_with_conversation_and_account(
@@ -189,3 +189,20 @@ async def test_files_deleted_with_conversation_and_account(
     )
     assert r.status_code == 204, r.text
     assert stored_files(resources) == []
+
+
+async def test_large_but_allowed_image_is_not_blocked_by_body_limit(
+    client_factory: ClientFactory,
+) -> None:
+    """Regression (M9 security review): the global body limit was sized for resumes (5 MB)."""
+    import os
+
+    alice = await register(client_factory())
+    conv = await new_conv(alice)
+    img = Image.frombytes("RGB", (1400, 1400), os.urandom(1400 * 1400 * 3))  # incompressible
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    data = buf.getvalue()
+    assert 5.3 * 1024 * 1024 < len(data) < 8 * 1024 * 1024
+    resp = await upload(alice, conv["id"], data)
+    assert resp.status_code == 201, resp.text

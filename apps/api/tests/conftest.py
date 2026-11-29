@@ -16,7 +16,7 @@ TEST_DB_URL = os.environ.get(
 os.environ["DATABASE_URL"] = TEST_DB_URL  # before app modules read settings
 os.environ["ENV"] = "test"
 
-from collections.abc import AsyncIterator, Callable  # noqa: E402
+from collections.abc import AsyncIterator, Callable, Iterator  # noqa: E402
 from dataclasses import dataclass, field  # noqa: E402
 from typing import Any  # noqa: E402
 
@@ -35,10 +35,13 @@ from app.ai.usage import db_run_recorder  # noqa: E402
 from app.ai.voice import FakeSTT, FakeTTS  # noqa: E402
 from app.core.config import Settings  # noqa: E402
 from app.core.db import Database  # noqa: E402
+from app.core.email import MemoryEmailSender  # noqa: E402
 from app.core.storage import LocalStorage  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import Base  # noqa: E402
 from app.modules.jobs.queue import queue_app  # noqa: E402
+from app.modules.plans import config as plans_config  # noqa: E402
+from app.modules.plans.config import PlansConfig, load_plans  # noqa: E402
 from app.runtime import Resources, set_worker_resources  # noqa: E402
 
 VALID_CHECK_JSON = (
@@ -99,6 +102,24 @@ async def _clean_tables(database: Database) -> AsyncIterator[None]:
         await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
 
+@pytest.fixture(autouse=True)
+def plans(settings: Settings) -> Iterator[PlansConfig]:
+    """Fresh copy of config/plans.yaml per test; tests may tighten limits via set_limit()."""
+    cfg = load_plans(settings.plans_path)
+    plans_config.use(cfg)
+    yield cfg
+    plans_config.use(None)
+
+
+def set_limit(cfg: PlansConfig, feature: str, window: str, limit: int, plan: str = "free") -> None:
+    cfg.plans[plan].quotas.setdefault(feature, {})[window] = limit  # type: ignore[index]
+
+
+@pytest.fixture
+def mailbox() -> MemoryEmailSender:
+    return MemoryEmailSender()
+
+
 @pytest.fixture
 def fake_llm() -> FakeLLMProvider:
     return FakeLLMProvider("fake", script=lambda _req: VALID_CHECK_JSON)
@@ -118,6 +139,7 @@ def resources(
     fake_llm: FakeLLMProvider,
     cloud_llm: FakeLLMProvider,
     tmp_path: Any,
+    mailbox: MemoryEmailSender,
 ) -> Resources:
     config = make_ai_config()
     registry = ProviderRegistry({"fake": fake_llm, "cloudfake": cloud_llm}, config.providers)
@@ -130,6 +152,7 @@ def resources(
         checkpointer=InMemorySaver(),
         stt=FakeSTT(),
         tts=FakeTTS(),
+        email=mailbox,
     )
 
 

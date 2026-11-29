@@ -14,6 +14,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.limits import BodySizeLimitMiddleware
 from app.core.logging import RequestContextMiddleware, configure_logging
+from app.modules.admin.router import router as admin_router
 from app.modules.ai_prefs.router import router as ai_prefs_router
 from app.modules.auth.router import router as auth_router
 from app.modules.goals.router import router as goals_router
@@ -22,6 +23,7 @@ from app.modules.jobs.queue import queue_app
 from app.modules.jobs.router import router as jobs_router
 from app.modules.kits.router import router as kits_router
 from app.modules.mentor.router import router as mentor_router
+from app.modules.plans.router import router as plans_router
 from app.modules.practice.router import router as practice_router
 from app.modules.progress.router import router as progress_router
 from app.modules.resumes.router import router as resumes_router
@@ -59,8 +61,14 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         openapi_url=None if settings.is_production else "/api/openapi.json",
     )
     app.add_middleware(RequestContextMiddleware)
-    # Uploads are the largest legitimate bodies; allow a little multipart overhead.
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.resume_max_bytes + 256 * 1024)
+    # Uploads are the largest legitimate bodies (resume, mentor image, voice answer); allow a
+    # little multipart overhead. Each endpoint still enforces its own, smaller limit.
+    largest_upload = max(
+        settings.resume_max_bytes,
+        settings.mentor_image_max_bytes,
+        settings.voice_max_seconds * 16_000 * 2 + 44,  # 16 kHz mono PCM16 WAV
+    )
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=largest_upload + 256 * 1024)
     install_error_handlers(app)
 
     api = APIRouter(prefix="/api/v1")
@@ -77,6 +85,8 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     api.include_router(progress_router)
     api.include_router(voice_router)
     api.include_router(visuals_router)
+    api.include_router(plans_router)
+    api.include_router(admin_router)
     app.include_router(api)
     return app
 

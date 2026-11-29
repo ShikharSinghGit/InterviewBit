@@ -30,6 +30,26 @@ class RegisterRequest(BaseModel):
         return v
 
 
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+
+    @field_validator("password")
+    @classmethod
+    def _password_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("password must not be blank")
+        return v
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
@@ -46,4 +66,6 @@ class MeResponse(BaseModel):
     email: str
     display_name: str
     role: str
+    plan: str
+    email_verified_at: datetime | None
     created_at: datetime

@@ -11,17 +11,16 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import ratelimit
 from app.core.config import Settings
 from app.core.errors import NotFoundError
-from app.modules.jobs.models import BackgroundJob
 from app.modules.kits.models import KitSkill, KitTopic
+from app.modules.plans import service as quotas
 from app.modules.visuals.models import GeneratedImage
 
 IMAGE_KIND = "visuals.illustration"
@@ -83,15 +82,7 @@ async def prompt_for_topic(db: AsyncSession, topic: KitTopic) -> str:
 
 
 async def check_limit(db: AsyncSession, settings: Settings, user_id: uuid.UUID) -> None:
-    await ratelimit.enforce(
-        db,
-        BackgroundJob,
-        user_id=user_id,
-        limit=settings.image_generations_per_day,
-        window=timedelta(days=1),
-        what="illustrations",
-        where=(BackgroundJob.kind == IMAGE_KIND,),
-    )
+    await quotas.consume(db, user_id, "illustrations")
 
 
 async def get_image(db: AsyncSession, user_id: uuid.UUID, image_id: uuid.UUID) -> GeneratedImage:

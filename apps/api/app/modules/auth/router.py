@@ -1,11 +1,21 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 
 from app.core.config import Settings
 from app.core.deps import DbDep, SettingsDep, StorageDep, client_ip, require_json, verify_origin
+from app.core.email import EmailSender
+from app.modules.auth import email_flows
 from app.modules.auth.dependencies import AuthDep, CurrentUser
-from app.modules.auth.schemas import DeleteAccountRequest, LoginRequest, MeResponse, RegisterRequest
+from app.modules.auth.schemas import (
+    DeleteAccountRequest,
+    LoginRequest,
+    MeResponse,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    RegisterRequest,
+    VerifyEmailRequest,
+)
 from app.modules.auth.service import AuthService, IssuedSession, RequestMeta
 from app.modules.interviews import service as interview_service
 from app.modules.kits import proposals as kit_proposals
@@ -54,7 +64,12 @@ def _clear_session_cookies(response: Response, settings: Settings) -> None:
     dependencies=[Depends(verify_origin), Depends(require_json)],
 )
 async def register(
-    body: RegisterRequest, request: Request, response: Response, db: DbDep, settings: SettingsDep
+    body: RegisterRequest,
+    request: Request,
+    response: Response,
+    background: BackgroundTasks,
+    db: DbDep,
+    settings: SettingsDep,
 ) -> MeResponse:
     user, issued = await AuthService(db, settings).register(
         email=body.email,
@@ -62,8 +77,83 @@ async def register(
         display_name=body.display_name,
         meta=_meta(request),
     )
+    message = await email_flows.prepare_verification(db, settings, user, enforce_limit=False)
+    await db.commit()
+    await db.refresh(user)
+    if message:
+        background.add_task(email_flows.safe_send, _sender(request), message)
     _set_session_cookies(response, issued, settings)
     return MeResponse.model_validate(user)
+
+
+def _sender(request: Request) -> EmailSender:
+    sender: EmailSender = request.app.state.resources.email_sender()
+    return sender
+
+
+@router.post("/auth/verify-email/resend", status_code=status.HTTP_202_ACCEPTED)
+async def resend_verification(
+    user: CurrentUser,
+    request: Request,
+    background: BackgroundTasks,
+    db: DbDep,
+    settings: SettingsDep,
+) -> dict[str, str]:
+    message = await email_flows.prepare_verification(db, settings, user)
+    await db.commit()
+    if message:
+        background.add_task(email_flows.safe_send, _sender(request), message)
+    return {"detail": "If your email isn't verified yet, a new link is on its way."}
+
+
+@router.post(
+    "/auth/verify-email",
+    response_model=MeResponse,
+    dependencies=[Depends(verify_origin), Depends(require_json)],
+)
+async def verify_email(body: VerifyEmailRequest, db: DbDep) -> MeResponse:
+    """Works without being signed in (the link may be opened on another device)."""
+    user = await email_flows.confirm_verification(db, body.token)
+    await db.commit()
+    await db.refresh(user)
+    return MeResponse.model_validate(user)
+
+
+@router.post(
+    "/auth/password-reset",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(verify_origin), Depends(require_json)],
+)
+async def request_password_reset(
+    body: PasswordResetRequest,
+    request: Request,
+    background: BackgroundTasks,
+    db: DbDep,
+    settings: SettingsDep,
+) -> dict[str, str]:
+    message = await email_flows.prepare_password_reset(
+        db, settings, body.email, ip=client_ip(request)
+    )
+    await db.commit()
+    if message:
+        background.add_task(email_flows.safe_send, _sender(request), message)
+    # Same answer whether or not the account exists (no enumeration).
+    return {"detail": "If an account exists for that email, a reset link is on its way."}
+
+
+@router.post(
+    "/auth/password-reset/confirm",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_origin), Depends(require_json)],
+)
+async def confirm_password_reset(
+    body: PasswordResetConfirm, request: Request, db: DbDep, settings: SettingsDep
+) -> Response:
+    await email_flows.reset_password(db, body.token, body.password, ip=client_ip(request))
+    await db.commit()
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    _clear_session_cookies(response, settings)  # every session was revoked; sign in again
+    return response
 
 
 @router.post(

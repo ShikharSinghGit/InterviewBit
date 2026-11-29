@@ -8,7 +8,7 @@ a terminal state its checkpoint thread is deleted (privacy: the durable record i
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 import structlog
@@ -17,7 +17,6 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import ratelimit
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.modules.audit import service as audit
 from app.modules.jobs import service as jobs
@@ -26,6 +25,7 @@ from app.modules.jobs.schemas import JobOut
 from app.modules.kits import ops as kit_ops
 from app.modules.kits.agent import AgentContext, thread_config
 from app.modules.kits.models import KitChangeProposal, PrepKit
+from app.modules.plans import service as quotas
 from app.runtime import Resources
 
 log = structlog.get_logger(__name__)
@@ -178,7 +178,6 @@ async def create(
     user_id: uuid.UUID,
     body: ProposalCreate,
     ip: str | None,
-    proposals_per_hour: int = 20,
 ) -> tuple[KitChangeProposal, BackgroundJob]:
     from app.modules.kits.tasks import propose_task  # avoid import cycle
 
@@ -194,14 +193,7 @@ async def create(
     )
     if busy:
         raise ConflictError("The AI is already working on a proposal for this kit")
-    await ratelimit.enforce(
-        db,
-        KitChangeProposal,
-        user_id=user_id,
-        limit=proposals_per_hour,
-        window=timedelta(hours=1),
-        what="AI change requests",
-    )
+    await quotas.consume(db, user_id, "kit_proposals")
     rows = await kit_ops.load_rows(db, kit.id)
     scope: dict[str, Any] = {}
     request = body.request or ""

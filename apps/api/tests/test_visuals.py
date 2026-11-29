@@ -19,10 +19,11 @@ from app.ai.imagegen import (
 )
 from app.ai.providers.fake import FakeLLMProvider
 from app.ai.providers.ollama import OllamaProvider
+from app.modules.plans.config import PlansConfig
 from app.modules.visuals.service import build_prompt
 from app.modules.visuals.tasks import illustration_task
 from app.runtime import Resources
-from tests.conftest import ClientFactory, LoggedIn, register
+from tests.conftest import ClientFactory, LoggedIn, register, set_limit
 from tests.test_kits import make_kit
 from tests.test_mentor import mentor_script
 
@@ -214,15 +215,15 @@ async def test_illustration_job_end_to_end(
 
 
 async def test_illustration_rate_limit(
-    client_factory: ClientFactory, fake_llm: FakeLLMProvider, resources: Resources
+    client_factory: ClientFactory,
+    fake_llm: FakeLLMProvider,
+    resources: Resources,
+    plans: PlansConfig,
 ) -> None:
     resources.imagegen = FakeImageGenerator()
-    resources.settings.image_generations_per_day = 1
-    try:
-        alice = await register(client_factory())
-        topic = await topic_for(alice, fake_llm)
-        url = f"/api/v1/kit/topics/{topic['id']}/illustrations"
-        assert (await alice.client.post(url, headers=alice.csrf)).status_code == 202
-        assert (await alice.client.post(url, headers=alice.csrf)).status_code == 429
-    finally:
-        resources.settings.image_generations_per_day = 20
+    set_limit(plans, "illustrations", "day", 1)
+    alice = await register(client_factory())
+    topic = await topic_for(alice, fake_llm)
+    url = f"/api/v1/kit/topics/{topic['id']}/illustrations"
+    assert (await alice.client.post(url, headers=alice.csrf)).status_code == 202
+    assert (await alice.client.post(url, headers=alice.csrf)).status_code == 429

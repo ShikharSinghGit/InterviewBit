@@ -21,6 +21,7 @@ queue_app = procrastinate.App(
     connector=procrastinate.PsycopgConnector(conninfo=get_settings().procrastinate_conninfo),
     import_paths=[
         "app.modules.jobs.tasks",
+        "app.modules.jobs.sweeper",
         "app.modules.resumes.tasks",
         "app.modules.kits.tasks",
         "app.modules.practice.tasks",

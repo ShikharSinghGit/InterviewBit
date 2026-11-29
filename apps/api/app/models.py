@@ -18,6 +18,7 @@ from app.modules.kits.models import (
     PrepKit,
 )
 from app.modules.mentor.models import MentorAttachment, MentorConversation, MentorMessage
+from app.modules.plans.models import QuotaOverride, UsageEvent
 from app.modules.practice.models import Attempt, Evaluation
 from app.modules.progress.models import ReadinessReport
 from app.modules.resumes.models import CandidateSkill, Resume, ResumeAnalysis, Skill
@@ -44,12 +45,14 @@ __all__ = [
     "MentorConversation",
     "MentorMessage",
     "PrepKit",
+    "QuotaOverride",
     "ReadinessReport",
     "Resume",
     "ResumeAnalysis",
     "SessionTurn",
     "Skill",
     "TargetGoal",
+    "UsageEvent",
     "User",
     "UserAIPreferences",
     "UserSession",

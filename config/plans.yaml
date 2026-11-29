@@ -1,0 +1,43 @@
+# Plans & quotas (M9). Version-controlled; changes apply on API/worker restart.
+#
+# - Quotas are enforced on the BACKEND by counting the user's own recorded usage rows
+#   (app/modules/plans/features.py says which table/rows each feature counts).
+# - Windows: minute / hour / day are rolling; month is the calendar billing period (UTC).
+# - A missing window means "no limit for that window". Admins can override one user's limit
+#   per feature+window (stored in Postgres, audited).
+# - Plans only change quotas. They never enable cloud AI or any paid service: cloud use still
+#   needs the server to configure a provider AND the user's explicit consent (ADR-0005).
+# - No payment gateway: "pro" exists for admin assignment / testing and is not sold.
+version: 1
+default_plan: free
+
+plans:
+  free:
+    name: Free
+    description: Everything, with fair-use limits sized for one person preparing.
+    quotas:
+      mentor_messages:      { minute: 8, day: 300, month: 3000 }
+      mentor_images:        { hour: 30, month: 300 }
+      kit_generations:      { day: 10, month: 40 }
+      kit_proposals:        { hour: 20, month: 300 }
+      resume_uploads:       { day: 20, month: 60 }
+      practice_answers:     { hour: 60, month: 2000 }
+      mock_interviews:      { day: 10, month: 100 }
+      voice_transcriptions: { hour: 120, month: 3000 }
+      voice_playbacks:      { hour: 400, month: 10000 }
+      illustrations:        { day: 20, month: 100 }
+
+  pro:
+    name: Pro
+    description: Higher limits. Assigned by an admin (no payments yet).
+    quotas:
+      mentor_messages:      { minute: 20, day: 1000, month: 15000 }
+      mentor_images:        { hour: 60, month: 1500 }
+      kit_generations:      { day: 20, month: 150 }
+      kit_proposals:        { hour: 60, month: 1500 }
+      resume_uploads:       { day: 40, month: 200 }
+      practice_answers:     { hour: 150, month: 10000 }
+      mock_interviews:      { day: 30, month: 500 }
+      voice_transcriptions: { hour: 300, month: 15000 }
+      voice_playbacks:      { hour: 1000, month: 40000 }
+      illustrations:        { day: 50, month: 500 }

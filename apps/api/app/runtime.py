@@ -41,6 +41,7 @@ class Resources:
     tts: Any = None
     # Image generation (optional, M8): None = disabled. Tests inject a fake.
     imagegen: Any = None
+    email: Any = None  # EmailSender; built lazily, tests inject a MemoryEmailSender
     _imagegen_built: bool = field(default=False, repr=False)
 
     def voice_stt(self) -> Any:
@@ -60,6 +61,22 @@ class Resources:
                 self.settings.tts_voices_path,
             )
         return self.tts
+
+    def email_sender(self) -> Any:
+        if self.email is None:
+            from app.core.email import build_email_sender
+
+            s = self.settings
+            self.email = build_email_sender(
+                s.email_provider,
+                host=s.smtp_host,
+                port=s.smtp_port,
+                username=s.smtp_username,
+                password=s.smtp_password.get_secret_value() if s.smtp_password else None,
+                sender=s.smtp_from,
+                starttls=s.smtp_starttls,
+            )
+        return self.email
 
     def image_generator(self) -> Any:
         """The configured generator, or None when image generation is disabled."""

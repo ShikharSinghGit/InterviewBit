@@ -12,11 +12,12 @@ from app.ai.providers.fake import FakeLLMProvider
 from app.ai.registry import ProviderRegistry
 from app.ai.service import AIService
 from app.ai.types import AICallContext
+from app.modules.plans.config import PlansConfig
 from app.modules.practice.evaluation import evaluate, is_non_answer, schema_for
 from app.modules.practice.rubrics import RUBRICS, rubric_for
 from app.modules.practice.tasks import evaluate_attempt_task
 from app.runtime import Resources
-from tests.conftest import ClientFactory, LoggedIn, register
+from tests.conftest import ClientFactory, LoggedIn, register, set_limit
 from tests.m5_fixtures import M5Script, criteria_json
 from tests.test_kits import make_kit
 
@@ -195,22 +196,19 @@ async def test_practice_is_private(client_factory: ClientFactory, script: M5Scri
 
 
 async def test_practice_rate_limit(
-    client_factory: ClientFactory, script: M5Script, resources: Resources
+    client_factory: ClientFactory, script: M5Script, resources: Resources, plans: PlansConfig
 ) -> None:
-    resources.settings.practice_attempts_per_hour = 1
-    try:
-        alice = await register(client_factory())
-        await make_kit(alice)
-        q = (await alice.client.get("/api/v1/practice/next")).json()
-        body = {"question_id": q["question_id"], "answer": "first answer here"}
-        assert (
-            await alice.client.post("/api/v1/practice/attempts", headers=alice.csrf, json=body)
-        ).status_code == 202
-        assert (
-            await alice.client.post("/api/v1/practice/attempts", headers=alice.csrf, json=body)
-        ).status_code == 429
-    finally:
-        resources.settings.practice_attempts_per_hour = 60
+    set_limit(plans, "practice_answers", "hour", 1)
+    alice = await register(client_factory())
+    await make_kit(alice)
+    q = (await alice.client.get("/api/v1/practice/next")).json()
+    body = {"question_id": q["question_id"], "answer": "first answer here"}
+    assert (
+        await alice.client.post("/api/v1/practice/attempts", headers=alice.csrf, json=body)
+    ).status_code == 202
+    assert (
+        await alice.client.post("/api/v1/practice/attempts", headers=alice.csrf, json=body)
+    ).status_code == 429
 
 
 async def test_rubrics_are_published(client_factory: ClientFactory) -> None:

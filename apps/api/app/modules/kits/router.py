@@ -168,7 +168,6 @@ async def create_proposal(
         user_id=user.id,
         body=body,
         ip=client_ip(request),
-        proposals_per_hour=request.app.state.settings.proposals_per_hour,
     )
     return proposals.CreateProposalOut(
         proposal=await proposals.to_out(db, p), job=JobOut.model_validate(job)

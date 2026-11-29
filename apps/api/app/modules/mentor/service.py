@@ -13,7 +13,7 @@ import base64
 import json
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import structlog
@@ -24,7 +24,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.ai.images import sanitize
 from app.ai.service import AIService
 from app.ai.types import Message
-from app.core import ratelimit
 from app.core.config import Settings
 from app.core.errors import AppError, NotFoundError
 from app.core.storage import StorageProvider
@@ -33,6 +32,7 @@ from app.modules.goals.models import TargetGoal
 from app.modules.kits import ops as kit_ops
 from app.modules.kits.models import KitTopic, PrepKit
 from app.modules.mentor.models import MentorAttachment, MentorConversation, MentorMessage
+from app.modules.plans import service as quotas
 from app.modules.resumes.models import ResumeAnalysis
 
 log = structlog.get_logger(__name__)
@@ -254,19 +254,8 @@ def _sse(event: str, data: dict[str, Any]) -> str:
 
 
 async def check_limits(db: AsyncSession, settings: Settings, user_id: uuid.UUID) -> None:
-    for limit, window in (
-        (settings.mentor_messages_per_minute, timedelta(minutes=1)),
-        (settings.mentor_messages_per_day, timedelta(days=1)),
-    ):
-        await ratelimit.enforce(
-            db,
-            MentorMessage,
-            user_id=user_id,
-            limit=limit,
-            window=window,
-            what="mentor messages",
-            where=(MentorMessage.role == "user",),
-        )
+    """Admit one mentor message against the user's plan (recorded in the usage ledger)."""
+    await quotas.consume(db, user_id, "mentor_messages")
 
 
 # --------------------------------------------------------------------------- attachments
@@ -283,14 +272,7 @@ async def add_attachment(
 ) -> MentorAttachment:
     """Validate + sanitise (re-encode, strip metadata, downscale) and store an image."""
     await get_for_user(db, conversation_id, user_id)
-    await ratelimit.enforce(
-        db,
-        MentorAttachment,
-        user_id=user_id,
-        limit=settings.mentor_images_per_hour,
-        window=timedelta(hours=1),
-        what="image uploads",
-    )
+    await quotas.consume(db, user_id, "mentor_images")
     img = await asyncio.to_thread(sanitize, data, max_bytes=settings.mentor_image_max_bytes)
     ext = "jpg" if img.mime == "image/jpeg" else "png"
     key = f"mentor/{user_id}/{uuid.uuid4().hex}.{ext}"

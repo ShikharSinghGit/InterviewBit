@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { AIPrivacyCard } from "@/components/system/ai-privacy";
 import { AIStatusCard } from "@/components/system/ai-status";
+import { PlanUsageCard } from "@/components/system/plan-usage";
 import { VisualsStatusCard } from "@/components/system/visuals-status";
 import { VoiceStatusCard } from "@/components/system/voice-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -74,6 +75,8 @@ export default function SettingsPage() {
           </Button>
         </CardContent>
       </Card>
+
+      <PlanUsageCard />
 
       <AIStatusCard />
 

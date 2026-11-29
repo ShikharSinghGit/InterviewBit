@@ -77,6 +77,7 @@ async def send_message(
     if body.image_id is not None:
         await service.get_attachment(db, body.image_id, user.id, conversation_id, unsent=True)
     await service.check_limits(db, settings, user.id)  # 429 before streaming
+    await db.commit()  # persist the usage-ledger row now (the reply streams on other sessions)
     return StreamingResponse(
         service.stream_reply(
             request.app.state.db.session_factory,

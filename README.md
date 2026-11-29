@@ -60,6 +60,24 @@ cd apps/web && npm run e2e            # browser tests vs the REAL stack (API + w
 cd apps/api && uv run python ../../evals/bakeoff.py qwen3:8b gemma3:12b   # local model smoke benchmark
 ```
 
+## Accounts, plans and admin (M9)
+
+- **Email links in development** (verification, password reset) are printed in the API log
+  (`EMAIL_PROVIDER=console`). Production requires SMTP settings (see `.env.example`).
+- **Plans & quotas:** edit `config/plans.yaml` (Free/Pro limits per minute/hour/day/month),
+  then restart the API + worker. Users see their usage in **Settings → Plan & usage**.
+- **Admins are created only from the command line:**
+  ```bash
+  cd apps/api && uv run python -m app.cli admin grant you@example.com   # asks to confirm
+  uv run python -m app.cli admin list
+  uv run python -m app.cli admin revoke you@example.com
+  ```
+  The person signs in again and gets **Admin** in the sidebar (usage, AI cost, job health,
+  accounts). Admins never see resumes, chats, answers or recordings.
+- Security review: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) · Licences:
+  [docs/LICENSES.md](docs/LICENSES.md) (`uv run python ../../scripts/license_audit.py`) ·
+  Deployment plan: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+
 ## Switching the LLM
 
 Business code requests a *purpose* (e.g. `resume_extraction`), never a model.

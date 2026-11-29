@@ -35,6 +35,10 @@ class CSRFError(AppError):
     status, code, title = 403, "csrf_failed", "CSRF validation failed"
 
 
+class ForbiddenError(AppError):
+    status, code, title = 403, "forbidden", "Forbidden"
+
+
 class ConflictError(AppError):
     status, code, title = 409, "conflict", "Conflict"
 

@@ -9,7 +9,6 @@ observability + rate limits) without any audio or text content.
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -20,12 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.models import AIRun
 from app.ai.voice import AudioFormatError, decode_wav, speakable
-from app.core import ratelimit
 from app.core.deps import DbDep, SettingsDep, StorageDep
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.interviews import service as interviews
 from app.modules.interviews.models import SessionTurn, VoiceClip
+from app.modules.plans import service as quotas
 from app.runtime import Resources
 
 router = APIRouter(tags=["voice"])
@@ -114,15 +113,7 @@ async def transcribe(
     language: Literal["auto", "en", "hi"] = Form("en"),
     session_id: uuid.UUID | None = Form(None),
 ) -> TranscriptOut:
-    await ratelimit.enforce(
-        db,
-        AIRun,
-        user_id=user.id,
-        limit=settings.transcriptions_per_hour,
-        window=timedelta(hours=1),
-        what="voice transcriptions",
-        where=(AIRun.purpose == "stt",),
-    )
+    await quotas.consume(db, user.id, "voice_transcriptions")
     session = None
     if session_id is not None:
         session = await interviews.get_for_user(db, session_id, user.id)
@@ -188,15 +179,7 @@ async def speak(
     body: SpeakIn, user: CurrentUser, request: Request, db: DbDep, settings: SettingsDep
 ) -> Response:
     """Returns audio/wav for the given text (markdown/code stripped first)."""
-    await ratelimit.enforce(
-        db,
-        AIRun,
-        user_id=user.id,
-        limit=settings.tts_requests_per_hour,
-        window=timedelta(hours=1),
-        what="voice playbacks",
-        where=(AIRun.purpose == "tts",),
-    )
+    await quotas.consume(db, user.id, "voice_playbacks")
     tts = _res(request).voice_tts()
     text = speakable(body.text)
     if not text:

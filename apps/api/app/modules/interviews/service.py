@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.service import AIService
 from app.ai.types import AICallContext, Message
-from app.core import ratelimit
 from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.interviews.agent import TYPE_TO_QTYPE, thread_id
@@ -23,6 +22,7 @@ from app.modules.jobs import service as jobs
 from app.modules.jobs.models import TERMINAL_STATUSES, BackgroundJob
 from app.modules.kits import ops as kit_ops
 from app.modules.kits.models import KitQuestion, PrepKit
+from app.modules.plans import service as quotas
 from app.modules.practice import evaluation as practice_eval
 from app.modules.practice import service as practice_service
 from app.modules.practice.models import Attempt
@@ -189,14 +189,7 @@ async def start(
 ) -> InterviewSession:
     from app.modules.interviews.tasks import interview_turn_task
 
-    await ratelimit.enforce(
-        db,
-        InterviewSession,
-        user_id=user_id,
-        limit=settings.interviews_per_day,
-        window=timedelta(days=1),
-        what="mock interviews",
-    )
+    await quotas.consume(db, user_id, "mock_interviews")
     busy = await db.scalar(
         select(InterviewSession.id).where(
             InterviewSession.user_id == user_id,

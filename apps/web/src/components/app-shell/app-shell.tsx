@@ -10,6 +10,7 @@ import {
   MessagesSquare,
   Route,
   Settings,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -30,7 +31,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError } from "@/lib/api/client";
+import { useResendVerification } from "@/lib/api/account";
+import { ApiError, errorMessage } from "@/lib/api/client";
 import { useLogout, useMe } from "@/lib/api/hooks";
 import { cn } from "@/lib/utils";
 
@@ -52,10 +54,30 @@ function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 }
 
-function NavLinks({ pathname, compact = false }: { pathname: string; compact?: boolean }) {
+// Shown only to admins. The server enforces access; this just hides the link.
+export const ADMIN_ITEM: NavItem = { href: "/admin", label: "Admin", icon: ShieldCheck };
+
+function VerifyEmailBanner() {
+  const resend = useResendVerification();
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted/60 px-4 py-2 text-sm md:px-8">
+      <span>Please verify your email address. We sent you a link when you signed up.</span>
+      <button type="button" className="font-medium underline underline-offset-4 disabled:opacity-50"
+        disabled={resend.isPending || resend.isSuccess}
+        onClick={() => resend.mutate(undefined, {
+          onSuccess: (r) => toast.success(r.detail),
+          onError: (e) => toast.error(errorMessage(e)),
+        })}>
+        {resend.isSuccess ? "Link sent" : "Resend link"}
+      </button>
+    </div>
+  );
+}
+
+function NavLinks({ pathname, compact = false, admin = false }: { pathname: string; compact?: boolean; admin?: boolean }) {
   return (
     <>
-      {NAV_ITEMS.map(({ href, label, icon: Icon, milestone }) => {
+      {(admin ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS).map(({ href, label, icon: Icon, milestone }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         const base = cn(
           "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm whitespace-nowrap",
@@ -135,7 +157,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           InterviewReady
         </Link>
         <nav aria-label="Main" className="mt-4 flex flex-col gap-0.5">
-          <NavLinks pathname={pathname} />
+          <NavLinks pathname={pathname} admin={user.role === "admin"} />
         </nav>
         <p className="mt-auto px-2.5 text-xs text-muted-foreground">Local AI · private by default</p>
       </aside>
@@ -143,7 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-background/90 px-4 backdrop-blur md:px-8">
           <nav aria-label="Main (mobile)" className="flex min-w-0 flex-1 gap-1 overflow-x-auto md:hidden">
-            <NavLinks pathname={pathname} compact />
+            <NavLinks pathname={pathname} compact admin={user.role === "admin"} />
           </nav>
           <div className="hidden flex-1 md:block" />
           <DropdownMenu>
@@ -172,6 +194,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
+        {!user.email_verified_at && <VerifyEmailBanner />}
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 md:px-8">{children}</main>
       </div>
     </div>

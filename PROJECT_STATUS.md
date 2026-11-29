@@ -3,7 +3,7 @@
 _Last updated: 2026-11-29_
 
 ## Current milestone
-**Milestone 8: Vision & visuals.** Implemented, awaiting approval. Next: M9 (SaaS readiness).
+**Milestone 9: SaaS readiness.** Implemented, awaiting approval. This completes the M0 roadmap (M1–M9).
 
 ## Completed milestones
 | Milestone | Date | Notes |
@@ -17,10 +17,11 @@ _Last updated: 2026-11-29_
 | M5: Practice + mock interviews | 2026-11-29 | [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) |
 | M6: Progress & readiness | 2026-11-29 | [ADR-0007](docs/adr/0007-progress-and-readiness.md) |
 | M7: Voice interviews | 2026-11-29 | [ADR-0008](docs/adr/0008-voice-interviews.md) |
-| M8: Vision & visuals | 2026-11-29 | [ADR-0009](docs/adr/0009-vision-and-visuals.md) (awaiting approval) |
+| M8: Vision & visuals | 2026-11-29 | [ADR-0009](docs/adr/0009-vision-and-visuals.md) |
+| M9: SaaS readiness | 2026-11-29 | [ADR-0010](docs/adr/0010-saas-readiness.md) (awaiting approval) |
 
 ## Approved decisions
-[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) · [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) · [ADR-0007](docs/adr/0007-progress-and-readiness.md) · [ADR-0008](docs/adr/0008-voice-interviews.md) · [ADR-0009](docs/adr/0009-vision-and-visuals.md)
+[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) · [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) · [ADR-0007](docs/adr/0007-progress-and-readiness.md) · [ADR-0008](docs/adr/0008-voice-interviews.md) · [ADR-0009](docs/adr/0009-vision-and-visuals.md) · [ADR-0010](docs/adr/0010-saas-readiness.md)
 - 2026-11-29: owner has **no Docker and doesn't plan to use it for now**. All tooling stays native
   (Compose/Colima deferred indefinitely).
 
@@ -36,6 +37,36 @@ Low-risk implementation choices within the approved architecture:
 - M2: target goals are **versioned**: each save creates a new row and deactivates the previous one
   (one active goal per user, partial unique index), so kits (M3) can reference the exact goal.
 - M2: the LLM is told not to extract contact details (data minimisation); analysis is local-only.
+
+## M9 deliverables
+- **Plans & quotas:** `config/plans.yaml` (Free, Pro), `users.plan`, admin `quota_overrides`;
+  quotas counted from an append-only `usage_events` ledger (deleting content can't reset them),
+  atomic under concurrency (advisory lock); daily + monthly (calendar, UTC) windows; `GET /me/usage`
+  (per feature and per AI provider); Settings → Plan & usage. No billing tables, no gateway.
+- **Admin console** (`/admin`): aggregates, AI latency/cost by purpose and provider, provider
+  health, job failures/stuck jobs, users (email, plan, usage), change plan, suspend/reactivate,
+  quota overrides, audit log. Reason required for every change; no access to user content.
+  Admins are created only with `python -m app.cli admin grant` (confirmation prompt, audited).
+- **Email verification + password reset:** hashed single-use tokens, no account enumeration,
+  sessions revoked on reset; console sender in dev, generic SMTP via env (no provider chosen).
+- **Hardening:** CSP/COOP/HSTS headers; production start-up guards; body-limit fix; stale-job
+  sweeper. [Security review](docs/SECURITY_REVIEW.md) · [licence audit](docs/LICENSES.md) ·
+  [deployment plan](docs/DEPLOYMENT.md) (native, nothing deployed).
+- Removed: `*_PER_MINUTE/HOUR/DAY` env settings (now in plans.yaml) and `app/core/ratelimit.py`.
+- Migrations: `usage_events`, `quota_overrides`, `users.plan`, `auth_tokens`.
+
+## M9 verification
+- Backend **237 tests**; frontend **62**; ruff, mypy --strict, eslint, tsc, build clean.
+- `pip-audit` (494 Python requirements): no known vulnerabilities. `npm audit`: 0.
+- Licence audit: 132 Python + 519 JS runtime packages; no AGPL; 11 flagged and assessed
+  (LGPL/MPL/EPL libraries used unmodified; GPL-3.0 only in TTS: fine for hosting).
+- Playwright **admin E2E passed** on the real stack (CLI-made admin, plan change, suspension
+  enforced on the user's next request, audit trail, forgot-password). Voice + vision E2E pass
+  under the new CSP.
+- **Full real-model E2E regression after M9: 8/9 passed (18.3 min).** The one failure was the new
+  admin test itself: its audit-log check also matched rows from an earlier run (audit rows
+  outlive deleted accounts by design). Fixed to match this run's rows; it then passed twice in a
+  row against the same database. All 7 existing journeys passed with quotas in place.
 
 ## M8 deliverables
 - Mentor image questions: attach/paste a PNG/JPEG/WebP; answered by the **local** vision model
@@ -214,13 +245,13 @@ Low-risk implementation choices within the approved architecture:
 - Kit generation takes ~5 min on a local 8B model; large edits are many round trips (≤50 ops/batch).
 - Schedule is computed for 'today'; completion tracking arrives with M5/M6.
 - Scanned PDFs: OCR reads the first 3 pages only; handwriting untested.
-- Image generation untested against a real ComfyUI/SDXL (not installed; needs owner approval).
+- Image generation untested against a real ComfyUI/SDXL (owner chose to skip it for now; stays off).
 - Analysis quality depends on the 8B local model; evidence verification limits hallucinated
   "demonstrated" skills, but summaries/gaps are AI estimates (labelled in the UI).
-- Duplicate-email registration reveals existence (needs email verification + provider, later).
-- No general API rate limiting yet (login/register only); planned with AI endpoints in M4.
-- No email verification / password reset yet.
-- No sweeper for job rows left "queued"/"running" if the worker dies mid-job.
+- Duplicate-email registration still reveals existence (fix once a real email provider is set up).
+- Non-AI endpoints have no per-IP rate limit in the app (reverse proxy, see DEPLOYMENT.md).
+- CSP allows inline scripts (Next.js); nonce-based CSP is a follow-up.
+- Email verification isn't required to use the app (banner only).
 - Run the API with `--timeout-graceful-shutdown 3` (README) so SSE streams can't block reloads.
 - E2E needs API + worker running natively first (web is auto-started by Playwright).
 - Hardware: owner states M3 Pro 16 GB (`sysctl` reports Apple M4); owner's spec used for sizing.
@@ -228,7 +259,8 @@ Low-risk implementation choices within the approved architecture:
 - **Git:** pushed to github.com/ShikharSinghGit/InterviewBit (`main`). Repo-local identity: ShikharSinghGit + GitHub noreply email.
 
 ## Pending approvals
-- **M8 milestone approval.**
-- **Install ComfyUI + SDXL?** (~7 GB, free, OpenRAIL++-M use restrictions) to turn on illustrations.
+- **M9 milestone approval.**
+- Before real users: choose hosting, an SMTP provider and AI serving (DEPLOYMENT.md §5), and get an external penetration test.
+- ComfyUI + SDXL: skipped by owner (2026-11-29); illustrations stay off.
 - **Which cloud provider (if any) to enable** for the optional slot: owner's decision; terms to
   be re-verified at that time. Until then everything runs locally.

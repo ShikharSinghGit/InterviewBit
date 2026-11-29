@@ -102,6 +102,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         ) : mode === "register" ? (
           <p className="text-xs text-muted-foreground">At least 10 characters.</p>
         ) : null}
+        {mode === "login" && (
+          <Link href="/forgot-password" className="justify-self-end text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            Forgot password?
+          </Link>
+        )}
       </div>
 
       <Button type="submit" size="lg" disabled={busy} className="mt-1">

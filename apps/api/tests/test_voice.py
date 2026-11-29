@@ -10,8 +10,9 @@ import numpy as np
 import pytest
 
 from app.ai.voice import AudioFormatError, FakeSTT, FakeTTS, decode_wav, encode_wav, speakable
+from app.modules.plans.config import PlansConfig
 from app.runtime import Resources
-from tests.conftest import ClientFactory, LoggedIn, register
+from tests.conftest import ClientFactory, LoggedIn, register, set_limit
 from tests.m5_fixtures import M5Script
 from tests.test_interviews import start
 
@@ -166,11 +167,10 @@ async def test_transcript_download(client_factory: ClientFactory, script: M5Scri
     assert "attachment" in md.headers["content-disposition"]
 
 
-async def test_voice_rate_limit(client_factory: ClientFactory, resources: Resources) -> None:
-    resources.settings.transcriptions_per_hour = 1
-    try:
-        alice = await register(client_factory())
-        assert (await transcribe(alice, wav())).status_code == 200
-        assert (await transcribe(alice, wav())).status_code == 429
-    finally:
-        resources.settings.transcriptions_per_hour = 120
+async def test_voice_rate_limit(
+    client_factory: ClientFactory, resources: Resources, plans: PlansConfig
+) -> None:
+    set_limit(plans, "voice_transcriptions", "hour", 1)
+    alice = await register(client_factory())
+    assert (await transcribe(alice, wav())).status_code == 200
+    assert (await transcribe(alice, wav())).status_code == 429

@@ -10,8 +10,9 @@ import httpx
 from app.ai.providers.base import ProviderUnavailableError
 from app.ai.providers.fake import FakeLLMProvider
 from app.ai.types import LLMRequest
+from app.modules.plans.config import PlansConfig
 from app.runtime import Resources
-from tests.conftest import ClientFactory, LoggedIn, register
+from tests.conftest import ClientFactory, LoggedIn, register, set_limit
 from tests.kit_fixtures import scripted_kit
 from tests.test_kits import make_kit
 
@@ -187,19 +188,19 @@ async def test_provider_failure_is_reported_and_saved(
 
 
 async def test_rate_limited(
-    client_factory: ClientFactory, fake_llm: FakeLLMProvider, resources: Resources
+    client_factory: ClientFactory,
+    fake_llm: FakeLLMProvider,
+    resources: Resources,
+    plans: PlansConfig,
 ) -> None:
     fake_llm._script = mentor_script()
-    resources.settings.mentor_messages_per_minute = 2
-    try:
-        alice = await register(client_factory())
-        conv = await new_conv(alice)
-        assert (await send(alice, conv["id"], "one"))[0] == 200
-        assert (await send(alice, conv["id"], "two"))[0] == 200
-        status, _ = await send(alice, conv["id"], "three")
-        assert status == 429
-    finally:
-        resources.settings.mentor_messages_per_minute = 8
+    set_limit(plans, "mentor_messages", "minute", 2)
+    alice = await register(client_factory())
+    conv = await new_conv(alice)
+    assert (await send(alice, conv["id"], "one"))[0] == 200
+    assert (await send(alice, conv["id"], "two"))[0] == 200
+    status, _ = await send(alice, conv["id"], "three")
+    assert status == 429
 
 
 async def test_conversations_are_private_and_deletable(

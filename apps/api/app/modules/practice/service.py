@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any
 
@@ -11,13 +11,13 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import ratelimit
 from app.core.config import Settings
 from app.core.errors import NotFoundError
 from app.modules.jobs import service as jobs
 from app.modules.jobs.models import BackgroundJob
 from app.modules.kits import ops as kit_ops
 from app.modules.kits.models import KitQuestion, KitSkill, KitTopic, PrepKit
+from app.modules.plans import service as quotas
 from app.modules.practice.evaluation import PROMPT_VERSION, EvaluationResult
 from app.modules.practice.models import Attempt, Evaluation
 
@@ -210,14 +210,7 @@ async def submit(
 ) -> tuple[Attempt, BackgroundJob]:
     from app.modules.practice.tasks import evaluate_attempt_task  # avoid import cycle
 
-    await ratelimit.enforce(
-        db,
-        Attempt,
-        user_id=user_id,
-        limit=settings.practice_attempts_per_hour,
-        window=timedelta(hours=1),
-        what="practice answers",
-    )
+    await quotas.consume(db, user_id, "practice_answers")
     row = (
         await db.execute(
             select(KitQuestion, KitTopic)

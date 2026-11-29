@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import ratelimit
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.modules.audit import service as audit
@@ -19,6 +18,7 @@ from app.modules.kits import ops
 from app.modules.kits.generation import GeneratedKit, KitContext
 from app.modules.kits.models import KitQuestion, KitSkill, KitTopic, KitVersion, PrepKit
 from app.modules.kits.schedule import ScheduleOut, build_schedule
+from app.modules.plans import service as quotas
 from app.modules.resumes.models import CandidateSkill, ResumeAnalysis, Skill
 from app.modules.resumes.skills import canonicalise
 
@@ -60,16 +60,9 @@ async def create(
     busy = await db.scalar(
         select(PrepKit.id).where(PrepKit.user_id == user_id, PrepKit.status == "generating")
     )
-    await ratelimit.enforce(
-        db,
-        PrepKit,
-        user_id=user_id,
-        limit=settings.kit_generations_per_day,
-        window=timedelta(days=1),
-        what="kit generations",
-    )
     if busy:
         raise ConflictError("A preparation kit is already being generated")
+    await quotas.consume(db, user_id, "kit_generations")
     analysis_id = goal.resume_analysis_id or await db.scalar(
         select(ResumeAnalysis.id)
         .where(ResumeAnalysis.user_id == user_id)
