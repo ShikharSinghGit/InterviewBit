@@ -51,9 +51,8 @@ def make_ai_config(**purpose_overrides: Any) -> AIConfig:
         {
             "providers": {"fake": {"kind": "fake"}},
             "purposes": {
-                "system_check": purpose,
-                "mentor_chat": purpose,
-                "resume_extraction": purpose,
+                name: purpose
+                for name in ("system_check", "mentor_chat", "resume_extraction", "kit_generation")
             },
         }
     )

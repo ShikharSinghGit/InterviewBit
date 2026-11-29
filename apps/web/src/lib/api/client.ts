@@ -113,3 +113,11 @@ export async function uploadResume(file: File): Promise<UploadResult> {
   const body = await response.json().catch(() => undefined);
   return unwrap<UploadResult>({ data: body, error: body, response });
 }
+
+export type Kit = Schemas["KitOut"];
+export type KitSkillT = Schemas["SkillOut"];
+export type KitTopicT = Schemas["TopicOut"];
+export type KitQuestionT = Schemas["QuestionOut"];
+export type KitOp = Schemas["OpsRequest"]["ops"][number];
+export type KitVersion = Schemas["VersionOut"];
+export type Schedule = Schemas["ScheduleOut"];

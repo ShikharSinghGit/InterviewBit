@@ -3,17 +3,18 @@
 _Last updated: 2026-11-29_
 
 ## Current milestone
-**Milestone 2: Resume analysis.** Implemented and verified. **Awaiting approval** to start M3a (Preparation kit & editing).
+**Milestone 3a: Preparation kit & editing.** Implemented and verified. **Awaiting approval** to start M3b (AI-assisted kit modification).
 
 ## Completed milestones
 | Milestone | Date | Notes |
 |---|---|---|
 | M0: Architecture | 2026-11-29 | Approved with conditions: [ADR-0001](docs/adr/0001-m0-approved-decisions.md) |
 | M1: Foundation + AI core | 2026-11-29 | Auth, AI provider layer (Ollama), procrastinate jobs, SSE, app shell |
-| M2: Resume analysis | 2026-11-29 | Pending owner review/demo |
+| M2: Resume analysis | 2026-11-29 | Upload, analysis, claimed vs demonstrated, target goal |
+| M3a: Prep kit & editing | 2026-11-29 | Pending owner review/demo. Design: [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) |
 
 ## Approved decisions
-[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md)
+[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md)
 - 2026-11-29: owner has **no Docker and doesn't plan to use it for now**. All tooling stays native
   (Compose/Colima deferred indefinitely).
 
@@ -29,6 +30,33 @@ Low-risk implementation choices within the approved architecture:
 - M2: target goals are **versioned**: each save creates a new row and deactivates the previous one
   (one active goal per user, partial unique index), so kits (M3) can reference the exact goal.
 - M2: the LLM is told not to extract contact details (data minimisation); analysis is local-only.
+
+## M3a deliverables
+- Kit generation job (1 plan call + 1 call per technology; ~5 min on qwen3:8b), all-or-nothing,
+  live progress; backend guarantees (dedupe, caps, clamped estimates, Behavioral + System Design
+  for senior+); only analysis summary + goal sent to the model (no raw resume text).
+- Editable kit: add/rename/remove/reorder technologies (drag & drop + keyboard), priority,
+  optional/mandatory; add/edit/remove/reorder/move topics; minutes; personal notes; add/remove
+  custom questions; preparation duration. Draft → approve.
+- Operation language + atomic apply with row lock and `expected_version` (409 on stale edits);
+  immutable version history with snapshots; restore = new version with the SAME ids;
+  changed-topic detection (content hash) returned per edit and stored per version.
+- Deterministic schedule (learning order, weekly revision + self-assessment, final mock-interview
+  days, capacity warnings, completion criteria); Markdown export; dashboard step 3 live.
+- API: `POST/GET /kits`, `GET /kits/current|{id}`, `POST /kits/{id}/ops|approve`,
+  `GET /kits/{id}/versions[/{n}]`, `POST /kits/{id}/versions/{n}/restore`,
+  `GET /kits/{id}/schedule|export.md`.
+
+## M3a verification
+- Backend: **110 tests pass** (kit generation guarantees, every op, atomic rejection of invalid
+  batches, version conflicts, restore id stability, cross-kit/cross-user isolation, schedule as a
+  pure function); ruff + mypy --strict clean.
+- Frontend: **24 unit tests pass**; eslint + tsc clean; `next build` succeeds.
+- **Playwright: 4/4 pass** with the real model (7.8 min total), incl. generate → edit → approve →
+  schedule → restore → export → dashboard → delete account.
+- Bugs found and fixed: FK insert ordering (no ORM relationships → staged flushes), expired
+  server-generated columns after commit, duplicated level in kit title, SQLAlchemy 2.1
+  deprecations, React Compiler ref-lint with dnd-kit.
 
 ## M2 deliverables
 - `POST/GET/DELETE /resumes`, `GET /resumes/{id}/analysis`, `POST /resumes/{id}/analyze`,
@@ -55,6 +83,8 @@ Low-risk implementation choices within the approved architecture:
   goal form remounting mid-questionnaire; sign-out redirect race adding `?next=`.
 
 ## Known issues / limitations
+- Kit generation takes ~5 min on a local 8B model; large edits are many round trips (≤50 ops/batch).
+- Schedule is computed for 'today'; completion tracking arrives with M5/M6.
 - Scanned/image-only PDFs are rejected (OCR via vision model planned for M8).
 - Analysis quality depends on the 8B local model; evidence verification limits hallucinated
   "demonstrated" skills, but summaries/gaps are AI estimates (labelled in the UI).
@@ -68,7 +98,8 @@ Low-risk implementation choices within the approved architecture:
 - **Git:** pushed to github.com/ShikharSinghGit/InterviewBit (`main`). Repo-local identity: ShikharSinghGit + GitHub noreply email.
 
 ## Pending approvals
-- **Start M3a: Preparation kit & editing** (chunked kit generation job, skill/topic/question
-  hierarchy, approval, editor with add/remove/reorder/priority/optional/notes/custom questions,
-  operation log + versions + restore, export). Schema per ARCHITECTURE.md §11–12. Proposed new
-  frontend dependency at that point: `dnd-kit` (MIT) for drag-and-drop reordering.
+- **Start M3b: AI-assisted kit modification**: the kit-change LangGraph agent (2nd approved agent)
+  turning requests like "I have 15 days left, optimise my roadmap" into a structured proposal
+  (same op language), diff preview with impact, approve all/some ops, stale-proposal detection,
+  AI regeneration of individual sections as proposals. New dependency: `langgraph` (MIT) +
+  its Postgres checkpointer.

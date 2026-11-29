@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     resume_min_chars: int = 200  # less than this = likely scanned/image-only
     resumes_per_user_limit: int = 10
 
+    # --- Preparation kits (generation size bounds: latency on a local model) ------------
+    kit_max_skills: int = Field(default=6, ge=2, le=12)
+    kit_max_topics_per_skill: int = Field(default=7, ge=3, le=12)
+    kit_questions_per_topic: int = Field(default=2, ge=1, le=5)
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def procrastinate_conninfo(self) -> str:

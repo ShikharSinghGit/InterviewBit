@@ -18,6 +18,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.goals.router import router as goals_router
 from app.modules.jobs.queue import queue_app
 from app.modules.jobs.router import router as jobs_router
+from app.modules.kits.router import router as kits_router
 from app.modules.resumes.router import router as resumes_router
 from app.modules.system.router import router as system_router
 from app.runtime import Resources, build_resources
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     api.include_router(jobs_router)
     api.include_router(resumes_router)
     api.include_router(goals_router)
+    api.include_router(kits_router)
     app.include_router(api)
     return app
 

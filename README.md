@@ -35,7 +35,8 @@ cd apps/web && npm run dev                                  # web  → http://lo
 
 Open http://localhost:3100, create an account, then go to **Resume** and upload a PDF/DOCX
 (a fictional sample is in `apps/web/e2e/fixtures/sample-resume.docx`). Analysis takes 1–3 minutes
-on a local model. **Settings → AI engine → Run AI check** verifies the model round trip.
+on a local model. Then **Prep kit → Generate my kit** (~5 minutes), edit it and approve it.
+**Settings → AI engine → Run AI check** verifies the model round trip.
 
 ## Quality checks
 

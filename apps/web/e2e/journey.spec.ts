@@ -85,3 +85,60 @@ test("resume → AI analysis → target → dashboard → logout/login → delet
 
   await deleteAccount(page);
 });
+
+test("prep kit: generate → review & edit → approve → schedule → history → export", async ({ page, context }) => {
+  test.setTimeout(10 * 60_000);
+  await registerUser(page, uniqueEmail());
+
+  // A kit only needs a target; set it via the API (same session cookie + CSRF token).
+  const csrf = (await context.cookies()).find((c) => c.name === "ir_csrf")?.value ?? "";
+  const inThreeWeeks = new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10);
+  const goal = await page.request.put("/api/v1/goals/active", {
+    headers: { "X-CSRF-Token": csrf },
+    data: { target_role: "Backend Engineer", target_level: "mid", years_experience: 4,
+      interview_date: inThreeWeeks, hours_per_week: 8, focus_skills: ["Python", "PostgreSQL"] },
+  });
+  expect(goal.ok()).toBeTruthy();
+
+  // Full load: the dashboard cached "no target" before we set it through the API.
+  await page.goto("/kit");
+  await page.getByRole("button", { name: "Generate my kit" }).click();
+  await expect(page.getByText("Building your preparation kit")).toBeVisible();
+  await expect(page.getByText("Draft · needs your approval")).toBeVisible({ timeout: 9 * 60_000 });
+
+  // Edit: add a topic to the first technology.
+  const newTopic = page.getByLabel(/^New topic for /).first();
+  await newTopic.fill("My custom topic");
+  await newTopic.press("Enter");
+  await expect(page.getByRole("button", { name: "My custom topic", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /History \(v2\)/ })).toBeVisible();
+
+  // Approve.
+  await page.getByRole("button", { name: "Approve kit" }).click();
+  await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+
+  // Schedule is derived from the kit.
+  await page.getByRole("tab", { name: "Schedule" }).click();
+  await expect(page.getByText("Study plan")).toBeVisible();
+  await expect(page.getByText("Week 1")).toBeVisible();
+  await page.getByRole("tab", { name: "Syllabus" }).click();
+
+  // History: restore v1 removes the custom topic, creating v3 (nothing is lost).
+  await page.getByRole("button", { name: /History \(v2\)/ }).click();
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Restore version 1" }).click();
+  await expect(page.getByRole("button", { name: /History \(v3\)/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "My custom topic", exact: true })).toHaveCount(0);
+
+  // Export.
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: /Export/ }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.md$/);
+
+  // Persists, and the dashboard reflects the approved kit.
+  await page.goto("/dashboard");
+  await expect(page.getByText("Approve your preparation kit")).toBeVisible();
+  await expect(page.getByLabel("Done")).toHaveCount(1); // kit approved (no resume in this test)
+
+  await deleteAccount(page);
+});

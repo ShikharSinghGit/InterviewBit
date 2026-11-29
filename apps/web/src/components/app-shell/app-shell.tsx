@@ -39,7 +39,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon; milestone?: stri
 export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/resume", label: "Resume", icon: FileText },
-  { href: "/kit", label: "Prep kit", icon: Route, milestone: "M3" },
+  { href: "/kit", label: "Prep kit", icon: Route },
   { href: "/mentor", label: "AI mentor", icon: BookOpen, milestone: "M4" },
   { href: "/practice", label: "Practice", icon: MessagesSquare, milestone: "M5" },
   { href: "/progress", label: "Progress", icon: BarChart3, milestone: "M6" },

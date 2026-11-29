@@ -10,6 +10,7 @@ from typing import Any
 import structlog
 from procrastinate.tasks import Task
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -147,7 +148,7 @@ async def latest_analysis_ids(
     rows = await db.execute(
         select(ResumeAnalysis.resume_id, ResumeAnalysis.id)
         .where(ResumeAnalysis.resume_id.in_(resume_ids))
-        .distinct(ResumeAnalysis.resume_id)
+        .ext(distinct_on(ResumeAnalysis.resume_id))
         .order_by(ResumeAnalysis.resume_id, ResumeAnalysis.created_at.desc())
     )
     return {r: a for r, a in rows.all()}
@@ -260,9 +261,7 @@ async def save_analysis(db: AsyncSession, resume: Resume, result: AnalysisResult
                         Skill.slug.in_([s.slug for s in result.skills])
                     )
                 )
-            )
-            .tuples()
-            .all()
+            ).all()
         )
         for s in result.skills:
             db.add(

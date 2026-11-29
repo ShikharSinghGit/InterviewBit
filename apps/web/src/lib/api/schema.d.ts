@@ -314,6 +314,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/kits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Kits */
+        get: operations["list_kits_api_v1_kits_get"];
+        put?: never;
+        /**
+         * Create Kit
+         * @description Generate a new kit from the active target goal (+ latest resume analysis).
+         */
+        post: operations["create_kit_api_v1_kits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current Kit */
+        get: operations["current_kit_api_v1_kits_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/{kit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Kit */
+        get: operations["get_kit_api_v1_kits__kit_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/{kit_id}/ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Ops
+         * @description Apply edits atomically. 409 `version_conflict` if `expected_version` is stale.
+         */
+        post: operations["apply_ops_api_v1_kits__kit_id__ops_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/{kit_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Kit */
+        post: operations["approve_kit_api_v1_kits__kit_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/{kit_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Versions */
+        get: operations["list_versions_api_v1_kits__kit_id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/{kit_id}/versions/{version_no}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Version */
+        get: operations["get_version_api_v1_kits__kit_id__versions__version_no__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/{kit_id}/versions/{version_no}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Version */
+        post: operations["restore_version_api_v1_kits__kit_id__versions__version_no__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/{kit_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Schedule */
+        get: operations["get_schedule_api_v1_kits__kit_id__schedule_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/{kit_id}/export.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Kit */
+        get: operations["export_kit_api_v1_kits__kit_id__export_md_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -324,6 +501,97 @@ export interface components {
             providers: components["schemas"]["ProviderHealth"][];
             /** Purposes */
             purposes: components["schemas"]["PurposeOut"][];
+        };
+        /** AddQuestion */
+        AddQuestion: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "add_question";
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            /** Prompt */
+            prompt: string;
+            /**
+             * Qtype
+             * @default conceptual
+             * @enum {string}
+             */
+            qtype: "conceptual" | "coding" | "system_design" | "behavioral" | "practical";
+            /**
+             * Difficulty
+             * @default medium
+             * @enum {string}
+             */
+            difficulty: "easy" | "medium" | "hard";
+        };
+        /** AddSkill */
+        AddSkill: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "add_skill";
+            /** Name */
+            name: string;
+            /**
+             * Priority
+             * @default medium
+             * @enum {string}
+             */
+            priority: "high" | "medium" | "low";
+            /**
+             * Kind
+             * @default technical
+             * @enum {string}
+             */
+            kind: "technical" | "system_design" | "behavioral";
+            /**
+             * Optional
+             * @default false
+             */
+            optional: boolean;
+            /** Position */
+            position?: number | null;
+        };
+        /** AddTopic */
+        AddTopic: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "add_topic";
+            /**
+             * Kit Skill Id
+             * Format: uuid
+             */
+            kit_skill_id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Priority
+             * @default medium
+             * @enum {string}
+             */
+            priority: "high" | "medium" | "low";
+            /**
+             * Optional
+             * @default false
+             */
+            optional: boolean;
+            /**
+             * Est Minutes
+             * @default 60
+             */
+            est_minutes: number;
+            /** Position */
+            position?: number | null;
         };
         /** AnalysisOut */
         AnalysisOut: {
@@ -387,6 +655,11 @@ export interface components {
             downgraded: boolean;
             /** Years Used */
             years_used: number | null;
+        };
+        /** CreateKitOut */
+        CreateKitOut: {
+            kit: components["schemas"]["KitSummary"];
+            job: components["schemas"]["JobOut"];
         };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
@@ -539,6 +812,103 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
         };
+        /** KitOut */
+        KitOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
+            /** Current Version */
+            current_version: number;
+            /** Approved Version */
+            approved_version: number | null;
+            /** Approved At */
+            approved_at: string | null;
+            /** Duration Days */
+            duration_days: number;
+            /** Error */
+            error: string | null;
+            /** Generation Job Id */
+            generation_job_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Target Role */
+            target_role?: string | null;
+            /** Target Level */
+            target_level?: string | null;
+            /** Interview Date */
+            interview_date?: string | null;
+            /** Hours Per Week */
+            hours_per_week?: number | null;
+            /** Skills */
+            skills?: components["schemas"]["SkillOut"][];
+            totals?: components["schemas"]["KitTotals"] | null;
+            /**
+             * Changed Topic Ids
+             * @description Topics whose content changed in the last operation
+             */
+            changed_topic_ids?: string[];
+        };
+        /** KitSummary */
+        KitSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
+            /** Current Version */
+            current_version: number;
+            /** Approved Version */
+            approved_version: number | null;
+            /** Approved At */
+            approved_at: string | null;
+            /** Duration Days */
+            duration_days: number;
+            /** Error */
+            error: string | null;
+            /** Generation Job Id */
+            generation_job_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** KitTotals */
+        KitTotals: {
+            /** Skills */
+            skills: number;
+            /** Topics */
+            topics: number;
+            /** Questions */
+            questions: number;
+            /** Est Minutes */
+            est_minutes: number;
+            /** Mandatory Minutes */
+            mandatory_minutes: number;
+        };
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -574,6 +944,47 @@ export interface components {
             item: string;
             /** Why It Matters */
             why_it_matters: string;
+        };
+        /** MoveSkill */
+        MoveSkill: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "move_skill";
+            /**
+             * Kit Skill Id
+             * Format: uuid
+             */
+            kit_skill_id: string;
+            /** Position */
+            position: number;
+        };
+        /** MoveTopic */
+        MoveTopic: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "move_topic";
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            /** Position */
+            position: number;
+            /** Kit Skill Id */
+            kit_skill_id?: string | null;
+        };
+        /** OpsRequest */
+        OpsRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Ops */
+            ops: (components["schemas"]["AddSkill"] | components["schemas"]["UpdateSkill"] | components["schemas"]["RemoveSkill"] | components["schemas"]["MoveSkill"] | components["schemas"]["AddTopic"] | components["schemas"]["UpdateTopic"] | components["schemas"]["RemoveTopic"] | components["schemas"]["MoveTopic"] | components["schemas"]["AddQuestion"] | components["schemas"]["UpdateQuestion"] | components["schemas"]["RemoveQuestion"] | components["schemas"]["SetDuration"])[];
+            /** Summary */
+            summary?: string | null;
         };
         /** ProfileOut */
         ProfileOut: {
@@ -636,6 +1047,35 @@ export interface components {
             /** Chain */
             chain: string[];
         };
+        /** QuestionOut */
+        QuestionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Prompt */
+            prompt: string;
+            /** Qtype */
+            qtype: string;
+            /** Difficulty */
+            difficulty: string;
+            /** Key Points */
+            key_points: string[];
+            /** Source */
+            source: string;
+            /** Position */
+            position: number;
+        };
+        /** QuestionPatch */
+        QuestionPatch: {
+            /** Prompt */
+            prompt?: string | null;
+            /** Qtype */
+            qtype?: ("conceptual" | "coding" | "system_design" | "behavioral" | "practical") | null;
+            /** Difficulty */
+            difficulty?: ("easy" | "medium" | "hard") | null;
+        };
         /** RegisterRequest */
         RegisterRequest: {
             /**
@@ -647,6 +1087,45 @@ export interface components {
             password: string;
             /** Display Name */
             display_name: string;
+        };
+        /** RemoveQuestion */
+        RemoveQuestion: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "remove_question";
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+        };
+        /** RemoveSkill */
+        RemoveSkill: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "remove_skill";
+            /**
+             * Kit Skill Id
+             * Format: uuid
+             */
+            kit_skill_id: string;
+        };
+        /** RemoveTopic */
+        RemoveTopic: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "remove_topic";
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
         };
         /** ResumeOut */
         ResumeOut: {
@@ -703,6 +1182,194 @@ export interface components {
             /** Technologies */
             technologies: string[];
         };
+        /** ScheduleDay */
+        ScheduleDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Items */
+            items: components["schemas"]["ScheduleItem"][];
+        };
+        /** ScheduleItem */
+        ScheduleItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "learn" | "revise" | "assess" | "mock";
+            /** Title */
+            title: string;
+            /** Minutes */
+            minutes: number;
+            /** Skill */
+            skill?: string | null;
+            /** Topic Id */
+            topic_id?: string | null;
+            /**
+             * Continued
+             * @default false
+             */
+            continued: boolean;
+        };
+        /** ScheduleOut */
+        ScheduleOut: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Days Available */
+            days_available: number;
+            /** Minutes Per Day */
+            minutes_per_day: number;
+            /** Study Minutes Needed */
+            study_minutes_needed: number;
+            /** Mandatory Minutes Needed */
+            mandatory_minutes_needed: number;
+            /** Study Minutes Available */
+            study_minutes_available: number;
+            /** Days */
+            days: components["schemas"]["ScheduleDay"][];
+            /** Unscheduled Topics */
+            unscheduled_topics: string[];
+            /** Warnings */
+            warnings: string[];
+            /** Completion Criteria */
+            completion_criteria: string[];
+        };
+        /** SetDuration */
+        SetDuration: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_duration";
+            /** Days */
+            days: number;
+        };
+        /** SkillOut */
+        SkillOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Priority */
+            priority: string;
+            /** Optional */
+            optional: boolean;
+            /** Rationale */
+            rationale: string | null;
+            /** Source */
+            source: string;
+            /** Position */
+            position: number;
+            /** Topics */
+            topics: components["schemas"]["TopicOut"][];
+        };
+        /** SkillPatch */
+        SkillPatch: {
+            /** Name */
+            name?: string | null;
+            /** Priority */
+            priority?: ("high" | "medium" | "low") | null;
+            /** Optional */
+            optional?: boolean | null;
+        };
+        /** TopicOut */
+        TopicOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Priority */
+            priority: string;
+            /** Optional */
+            optional: boolean;
+            /** Est Minutes */
+            est_minutes: number;
+            /** Notes */
+            notes: string | null;
+            /** Source */
+            source: string;
+            /** Position */
+            position: number;
+            /** Questions */
+            questions: components["schemas"]["QuestionOut"][];
+        };
+        /** TopicPatch */
+        TopicPatch: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Priority */
+            priority?: ("high" | "medium" | "low") | null;
+            /** Optional */
+            optional?: boolean | null;
+            /** Est Minutes */
+            est_minutes?: number | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** UpdateQuestion */
+        UpdateQuestion: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "update_question";
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            set: components["schemas"]["QuestionPatch"];
+        };
+        /** UpdateSkill */
+        UpdateSkill: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "update_skill";
+            /**
+             * Kit Skill Id
+             * Format: uuid
+             */
+            kit_skill_id: string;
+            set: components["schemas"]["SkillPatch"];
+        };
+        /** UpdateTopic */
+        UpdateTopic: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "update_topic";
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            set: components["schemas"]["TopicPatch"];
+        };
         /** UploadOut */
         UploadOut: {
             resume: components["schemas"]["ResumeOut"];
@@ -727,6 +1394,51 @@ export interface components {
             skill: string;
             /** Reason */
             reason: string;
+        };
+        /** VersionDetailOut */
+        VersionDetailOut: {
+            /** Version No */
+            version_no: number;
+            /** Author */
+            author: string;
+            /** Summary */
+            summary: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Changed Topic Ids */
+            changed_topic_ids: string[];
+            /** Snapshot */
+            snapshot: {
+                [key: string]: unknown;
+            };
+            /** Change Ops */
+            change_ops: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** VersionOut */
+        VersionOut: {
+            /** Version No */
+            version_no: number;
+            /** Author */
+            author: string;
+            /** Summary */
+            summary: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Changed Topic Ids */
+            changed_topic_ids: string[];
+        };
+        /** VersionedRequest */
+        VersionedRequest: {
+            /** Expected Version */
+            expected_version: number;
         };
     };
     responses: never;
@@ -1256,6 +1968,328 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_kits_api_v1_kits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KitSummary"][];
+                };
+            };
+        };
+    };
+    create_kit_api_v1_kits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateKitOut"];
+                };
+            };
+        };
+    };
+    current_kit_api_v1_kits_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KitOut"] | null;
+                };
+            };
+        };
+    };
+    get_kit_api_v1_kits__kit_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_ops_api_v1_kits__kit_id__ops_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_kit_api_v1_kits__kit_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_versions_api_v1_kits__kit_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_version_api_v1_kits__kit_id__versions__version_no__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: string;
+                version_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_version_api_v1_kits__kit_id__versions__version_no__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: string;
+                version_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_schedule_api_v1_kits__kit_id__schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_kit_api_v1_kits__kit_id__export_md_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
