@@ -32,6 +32,7 @@ from app.ai.providers.fake import FakeLLMProvider  # noqa: E402
 from app.ai.registry import ProviderRegistry  # noqa: E402
 from app.ai.service import AIService  # noqa: E402
 from app.ai.usage import db_run_recorder  # noqa: E402
+from app.ai.voice import FakeSTT, FakeTTS  # noqa: E402
 from app.core.config import Settings  # noqa: E402
 from app.core.db import Database  # noqa: E402
 from app.core.storage import LocalStorage  # noqa: E402
@@ -126,6 +127,8 @@ def resources(
         ai=ai,
         storage=LocalStorage(tmp_path / "storage"),
         checkpointer=InMemorySaver(),
+        stt=FakeSTT(),
+        tts=FakeTTS(),
     )
 
 

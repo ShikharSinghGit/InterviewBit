@@ -18,7 +18,7 @@ from app.core import ratelimit
 from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.interviews.agent import TYPE_TO_QTYPE, thread_id
-from app.modules.interviews.models import InterviewSession, SessionTurn
+from app.modules.interviews.models import InterviewSession, SessionTurn, VoiceClip
 from app.modules.jobs import service as jobs
 from app.modules.jobs.models import TERMINAL_STATUSES, BackgroundJob
 from app.modules.kits import ops as kit_ops
@@ -39,6 +39,15 @@ class StartIn(BaseModel):
     questions: int = Field(default=4, ge=1, le=8)
     max_followups: int = Field(default=1, ge=0, le=2)
     difficulty: Literal["easy", "medium", "hard"] = "medium"
+    voice_mode: bool = False
+    record_audio: bool = False
+    recording_consent: bool = Field(False, description="Required to store audio recordings")
+
+    @model_validator(mode="after")
+    def _recording_needs_consent(self) -> StartIn:
+        if self.record_audio and not (self.recording_consent and self.voice_mode):
+            raise ValueError("Recording requires voice mode and explicit consent")
+        return self
 
 
 class RespondIn(BaseModel):
@@ -61,6 +70,13 @@ class TurnOut(BaseModel):
     created_at: datetime
 
 
+class ClipOut(BaseModel):
+    id: uuid.UUID
+    duration_s: float
+    transcript: str
+    created_at: datetime
+
+
 class SessionOut(BaseModel):
     id: uuid.UUID
     interview_type: str
@@ -75,7 +91,10 @@ class SessionOut(BaseModel):
     error: str | None
     created_at: datetime
     ended_at: datetime | None
+    voice_mode: bool = False
+    record_audio: bool = False
     turns: list[TurnOut] = Field(default_factory=list)
+    clips: list[ClipOut] = Field(default_factory=list)
 
 
 class SessionSummaryOut(BaseModel):
@@ -126,6 +145,20 @@ async def to_out(db: AsyncSession, s: InterviewSession, *, with_turns: bool) -> 
             )
             for t in rows.all()
         ]
+    clips: list[ClipOut] = []
+    if with_turns and s.record_audio:
+        crow = await db.scalars(
+            select(VoiceClip).where(VoiceClip.session_id == s.id).order_by(VoiceClip.created_at)
+        )
+        clips = [
+            ClipOut(
+                id=c.id,
+                duration_s=float(c.duration_s),
+                transcript=c.transcript,
+                created_at=c.created_at,
+            )
+            for c in crow.all()
+        ]
     waiting = s.status == "active" and not await _job_busy(db, s.job_id)
     return SessionOut(
         id=s.id,
@@ -141,7 +174,10 @@ async def to_out(db: AsyncSession, s: InterviewSession, *, with_turns: bool) -> 
         error=s.error,
         created_at=s.created_at,
         ended_at=s.ended_at,
+        voice_mode=s.voice_mode,
+        record_audio=s.record_audio,
         turns=turns,
+        clips=clips,
     )
 
 
@@ -183,6 +219,9 @@ async def start(
         question_budget=body.questions,
         max_followups=body.max_followups,
         start_difficulty=body.difficulty,
+        voice_mode=body.voice_mode,
+        record_audio=body.record_audio,
+        recording_consented_at=datetime.now(UTC) if body.record_audio else None,
     )
     db.add(session)
     await db.commit()
@@ -354,3 +393,31 @@ async def purge_user_threads(db: AsyncSession, resources: Resources, user_id: uu
                 await resources.checkpointer.adelete_thread(thread_id(sid))
         except Exception:
             log.exception("interview.thread_cleanup_failed", session_id=str(sid))
+
+
+def transcript_markdown(s: InterviewSession, turns: list[SessionTurn]) -> str:
+    lines = [
+        f"# {s.interview_type.replace('_', ' ').title()} mock interview transcript",
+        "",
+        f"_{s.created_at:%Y-%m-%d %H:%M} UTC · status: {s.status}_",
+        "",
+    ]
+    for t in turns:
+        who = "Interviewer" if t.role == "interviewer" else "You"
+        label = {
+            "followup": " (follow-up)",
+            "clarification": " (clarification)",
+            "clarify_reply": " (clarification)",
+            "skip": " (skipped)",
+        }.get(t.kind, "")
+        lines.append(f"**{who}{label}:** {t.content}")
+        lines.append("")
+    if s.overall_score is not None:
+        lines += [f"**Overall score:** {float(s.overall_score):.0f}/100 (AI estimate)", ""]
+    return "\n".join(lines)
+
+
+async def voice_storage_keys_for_user(db: AsyncSession, user_id: uuid.UUID) -> list[str]:
+    return list(
+        (await db.scalars(select(VoiceClip.storage_key).where(VoiceClip.user_id == user_id))).all()
+    )

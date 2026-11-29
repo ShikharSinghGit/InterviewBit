@@ -36,6 +36,27 @@ class Resources:
     _pool: Any = field(default=None, repr=False)
     _kit_agent: Any = field(default=None, repr=False)
     _interview_agent: Any = field(default=None, repr=False)
+    # Voice engines (heavy): built lazily on first use; tests inject fakes.
+    stt: Any = None
+    tts: Any = None
+
+    def voice_stt(self) -> Any:
+        if self.stt is None:
+            from app.ai.voice import build_stt
+
+            self.stt = build_stt(self.settings.stt_provider, self.settings.stt_model)
+        return self.stt
+
+    def voice_tts(self) -> Any:
+        if self.tts is None:
+            from app.ai.voice import build_tts
+
+            self.tts = build_tts(
+                self.settings.tts_provider,
+                self.settings.tts_model_path,
+                self.settings.tts_voices_path,
+            )
+        return self.tts
 
     async def open(self) -> None:
         if self.checkpointer is not None:

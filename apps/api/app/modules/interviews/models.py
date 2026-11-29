@@ -54,6 +54,11 @@ class InterviewSession(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     report: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
     error: Mapped[str | None] = mapped_column(String(500))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Voice mode (M7). Audio is NEVER stored unless the user explicitly consented for this
+    # session; otherwise it is transcribed in memory and discarded.
+    voice_mode: Mapped[bool] = mapped_column(nullable=False, server_default="false")
+    record_audio: Mapped[bool] = mapped_column(nullable=False, server_default="false")
+    recording_consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SessionTurn(UUIDPrimaryKeyMixin, Base):
@@ -80,6 +85,28 @@ class SessionTurn(UUIDPrimaryKeyMixin, Base):
     topic_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("kit_topics.id", ondelete="SET NULL")
     )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class VoiceClip(UUIDPrimaryKeyMixin, Base):
+    """A stored recording of a spoken answer (only with explicit per-session consent)."""
+
+    __tablename__ = "voice_clips"
+    __table_args__ = (Index("ix_voice_clips_session_id_created_at", "session_id", "created_at"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    storage_key: Mapped[str] = mapped_column(String(300), nullable=False, unique=True)
+    duration_s: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+    transcript: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

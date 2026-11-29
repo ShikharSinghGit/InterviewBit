@@ -117,6 +117,7 @@ async def delete_account(
     """Permanently delete the account and all user-owned data (requires password)."""
     # Collect file keys BEFORE the cascade removes the rows, delete files AFTER commit.
     keys = await resume_service.storage_keys_for_user(db, user.id)
+    keys += await interview_service.voice_storage_keys_for_user(db, user.id)
     # Agent checkpoints live outside the cascading tables: purge them explicitly.
     await kit_proposals.purge_user_threads(db, request.app.state.resources, user.id)
     await interview_service.purge_user_threads(db, request.app.state.resources, user.id)

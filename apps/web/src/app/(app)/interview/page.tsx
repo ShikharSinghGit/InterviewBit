@@ -2,12 +2,16 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleHelp, Flag, Loader2, Play, Send, SkipForward, User, UserRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { EvaluationCard, scoreTone } from "@/components/practice/evaluation-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { VoicePanel } from "@/components/interview/voice-panel";
+import type { VoiceLanguage } from "@/lib/voice/api";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -22,12 +26,16 @@ const TYPES = [
 ] as const;
 const selectClass = "h-8 rounded-lg border bg-transparent px-2 text-sm";
 
-function Setup({ onStarted }: { onStarted: (id: string) => void }) {
+function Setup({ onStarted }: { onStarted: (id: string, voiceLanguage: VoiceLanguage | null) => void }) {
   const start = useStartInterview();
   const [type, setType] = useState<(typeof TYPES)[number][0]>("technical");
   const [questions, setQuestions] = useState(4);
   const [followups, setFollowups] = useState(1);
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [language, setLanguage] = useState<VoiceLanguage>("en");
+  const [record, setRecord] = useState(false);
+  const [consent, setConsent] = useState(false);
   return (
     <Card>
       <CardHeader>
@@ -56,10 +64,41 @@ function Setup({ onStarted }: { onStarted: (id: string) => void }) {
               {["easy", "medium", "hard"].map((d) => <option key={d} value={d}>{d}</option>)}
             </select></div>
         </div>
+        <fieldset className="grid gap-2 rounded-lg border p-3">
+          <legend className="px-1 text-sm font-medium">Voice</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={voiceMode} onCheckedChange={setVoiceMode} aria-label="Voice interview" />
+            Voice interview: the interviewer speaks and you answer out loud
+          </label>
+          {voiceMode && (
+            <div className="grid gap-2 pl-1">
+              <label className="flex items-center gap-2 text-sm">Language
+                <select aria-label="Voice language" className={selectClass} value={language}
+                  onChange={(e) => setLanguage(e.target.value as VoiceLanguage)}>
+                  <option value="en">English</option><option value="hi">Hindi</option><option value="auto">Auto-detect</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="size-4" checked={record} onChange={(e) => setRecord(e.target.checked)} />
+                Save recordings of my spoken answers (off by default)
+              </label>
+              {record && (
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-0.5 size-4" checked={consent} aria-label="I consent to recording"
+                    onChange={(e) => setConsent(e.target.checked)} />
+                  I consent to storing audio recordings of my answers for this interview. They stay
+                  private to me and are deleted with the interview or my account.
+                </label>
+              )}
+              <p className="text-xs text-muted-foreground">Without recording, audio is transcribed on this server and discarded immediately.</p>
+            </div>
+          )}
+        </fieldset>
         <div>
-          <Button disabled={start.isPending} onClick={async () => {
-            const s = await start.mutateAsync({ interview_type: type, questions, max_followups: followups, difficulty });
-            onStarted(s.id);
+          <Button disabled={start.isPending || (voiceMode && record && !consent)} onClick={async () => {
+            const s = await start.mutateAsync({ interview_type: type, questions, max_followups: followups, difficulty,
+              voice_mode: voiceMode, record_audio: voiceMode && record, recording_consent: voiceMode && record && consent });
+            onStarted(s.id, voiceMode ? language : null);
           }}>
             {start.isPending ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Play data-icon="inline-start" />} Start interview
           </Button>
@@ -116,7 +155,7 @@ function Report({ session }: { session: InterviewSessionT }) {
   );
 }
 
-function Session({ id, onExit }: { id: string; onExit: () => void }) {
+function Session({ id, onExit, voiceLanguage }: { id: string; onExit: () => void; voiceLanguage: VoiceLanguage }) {
   const qc = useQueryClient();
   const session = useInterview(id);
   const respond = useRespond(id);
@@ -126,11 +165,17 @@ function Session({ id, onExit }: { id: string; onExit: () => void }) {
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const st = job.data?.status;
-    if (st === "succeeded" || st === "failed") void qc.invalidateQueries({ queryKey: practiceKeys.interview(id) });
+    if (st === "succeeded" || st === "failed") {
+      void qc.invalidateQueries({ queryKey: practiceKeys.interview(id) });
+      void qc.invalidateQueries({ queryKey: practiceKeys.interviews });
+    }
   }, [job.data?.status, qc, id]);
   useEffect(() => { bottom.current?.scrollIntoView?.({ block: "end" }); }, [s?.turns?.length]);
 
   if (!s) return <Card><CardContent><Loader2 className="animate-spin" /></CardContent></Card>;
+  const interviewerTurns = (s.turns ?? []).filter((t) => t.role === "interviewer");
+  const lastTurn = interviewerTurns.at(-1);
+  const lastInterviewer = lastTurn ? { key: `${lastTurn.seq}`, text: lastTurn.content } : null;
   const thinking = (s.status === "starting" || s.status === "active" || s.status === "evaluating") && !s.waiting_for_candidate;
 
   async function send(action: "answer" | "clarify" | "skip" | "end") {
@@ -146,9 +191,25 @@ function Session({ id, onExit }: { id: string; onExit: () => void }) {
         <Badge variant="secondary" className="capitalize">{s.interview_type.replace("_", " ")} interview</Badge>
         <Badge variant="outline">{s.status}</Badge>
         <span className="flex-1" />
+        {s.voice_mode && <Badge variant="outline">voice</Badge>}
+        <a href={`/api/v1/interviews/${s.id}/transcript.md`} className={buttonVariants({ variant: "ghost", size: "sm" })}>Transcript (.md)</a>
         <Button variant="ghost" size="sm" onClick={onExit}>Back to interviews</Button>
       </div>
       {s.status === "failed" && <Alert variant="destructive"><AlertTitle>The interview stopped</AlertTitle><AlertDescription>{s.error}</AlertDescription></Alert>}
+      {s.status === "completed" && (s.clips?.length ?? 0) > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Your recorded answers</CardTitle>
+            <CardDescription>Stored because you consented for this interview. Deleted with your account.</CardDescription></CardHeader>
+          <CardContent className="grid gap-3">
+            {s.clips!.map((c) => (
+              <div key={c.id} className="grid gap-1 text-sm">
+                <audio controls preload="none" src={`/api/v1/interviews/${s.id}/clips/${c.id}`} className="w-full" />
+                <p className="text-xs text-muted-foreground">{c.transcript}</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
       {s.status === "completed" ? <Report session={s} /> : (
         <Card>
           <CardContent className="grid gap-4">
@@ -179,6 +240,11 @@ function Session({ id, onExit }: { id: string; onExit: () => void }) {
               </div>
             ) : s.waiting_for_candidate && (
               <div className="grid gap-2">
+                {s.voice_mode && (
+                  <VoicePanel sessionId={s.id} language={voiceLanguage} waiting={s.waiting_for_candidate}
+                    interviewerText={lastInterviewer}
+                    onTranscript={(t) => setText((prev) => (prev ? `${prev} ${t}` : t))} />
+                )}
                 <Textarea aria-label="Your answer to the interviewer" rows={5} maxLength={12000} value={text}
                   className={cn(s.interview_type === "coding" && "font-mono text-sm")}
                   placeholder="Answer as you would out loud…" onChange={(e) => setText(e.target.value)} />
@@ -198,18 +264,24 @@ function Session({ id, onExit }: { id: string; onExit: () => void }) {
   );
 }
 
-export default function InterviewPage() {
+function InterviewInner() {
   const interviews = useInterviews();
-  const [active, setActive] = useState<string | null>(null);
+  const router = useRouter();
+  const params = useSearchParams();
+  // The open interview lives in the URL so it survives remounts and reloads.
+  const active = params.get("session");
+  const voiceLanguage = (params.get("lang") as VoiceLanguage | null) ?? "en";
+  const setActive = (id: string | null, lang?: VoiceLanguage | null) =>
+    router.replace(id ? `/interview?session=${id}${lang ? `&lang=${lang}` : ""}` : "/interview");
   return (
     <div className="grid gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Mock interview</h1>
         <p className="mt-1 text-muted-foreground">A realistic interview with an AI interviewer. Answers aren&apos;t revealed until the end.</p>
       </div>
-      {active ? <Session id={active} onExit={() => setActive(null)} /> : (
+      {active ? <Session id={active} voiceLanguage={voiceLanguage} onExit={() => setActive(null)} /> : (
         <>
-          <Setup onStarted={setActive} />
+          <Setup onStarted={(id, lang) => setActive(id, lang)} />
           {!!interviews.data?.length && (
             <Card>
               <CardHeader><CardTitle className="text-base">Your interviews</CardTitle></CardHeader>
@@ -236,4 +308,8 @@ export default function InterviewPage() {
       )}
     </div>
   );
+}
+
+export default function InterviewPage() {
+  return <Suspense><InterviewInner /></Suspense>;
 }

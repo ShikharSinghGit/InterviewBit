@@ -7,7 +7,7 @@ from app.modules.ai_prefs.models import UserAIPreferences
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import LoginAttempt, UserSession
 from app.modules.goals.models import TargetGoal
-from app.modules.interviews.models import InterviewSession, SessionTurn
+from app.modules.interviews.models import InterviewSession, SessionTurn, VoiceClip
 from app.modules.jobs.models import BackgroundJob
 from app.modules.kits.models import (
     KitChangeProposal,
@@ -50,4 +50,5 @@ __all__ = [
     "User",
     "UserAIPreferences",
     "UserSession",
+    "VoiceClip",
 ]

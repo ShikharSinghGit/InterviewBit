@@ -78,6 +78,17 @@ class Settings(BaseSettings):
     kit_generations_per_day: int = 10
     resume_uploads_per_day: int = 20
     practice_attempts_per_hour: int = 60
+
+    # --- Voice (M7): local by default; switch providers via env --------------------------
+    stt_provider: str = "mlx_whisper"
+    stt_model: str = "mlx-community/whisper-large-v3-turbo"
+    tts_provider: str = "kokoro"
+    tts_model_path: Path = REPO_ROOT / "models" / "kokoro" / "kokoro-v1.0.int8.onnx"
+    tts_voices_path: Path = REPO_ROOT / "models" / "kokoro" / "voices-v1.0.bin"
+    tts_default_voice: str = "af_heart"
+    voice_max_seconds: int = 150  # per uploaded answer segment (~4.8 MB of 16 kHz PCM)
+    transcriptions_per_hour: int = 120
+    tts_requests_per_hour: int = 400
     interviews_per_day: int = 10
 
     @computed_field  # type: ignore[prop-decorator]

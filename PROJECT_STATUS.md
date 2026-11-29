@@ -3,7 +3,7 @@
 _Last updated: 2026-11-29_
 
 ## Current milestone
-**Milestone 6: Progress & readiness.** Implemented; M7 (voice interviews) approved and in progress.
+**Milestone 7: Voice interviews.** Implemented; M8 (vision & visuals) approved and in progress.
 
 ## Completed milestones
 | Milestone | Date | Notes |
@@ -16,9 +16,10 @@ _Last updated: 2026-11-29_
 | M4: AI mentor + cloud option | 2026-11-29 | [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) |
 | M5: Practice + mock interviews | 2026-11-29 | [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) |
 | M6: Progress & readiness | 2026-11-29 | [ADR-0007](docs/adr/0007-progress-and-readiness.md) |
+| M7: Voice interviews | 2026-11-29 | [ADR-0008](docs/adr/0008-voice-interviews.md) |
 
 ## Approved decisions
-[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) · [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) · [ADR-0007](docs/adr/0007-progress-and-readiness.md)
+[ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) · [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) · [ADR-0007](docs/adr/0007-progress-and-readiness.md) · [ADR-0008](docs/adr/0008-voice-interviews.md)
 - 2026-11-29: owner has **no Docker and doesn't plan to use it for now**. All tooling stays native
   (Compose/Colima deferred indefinitely).
 
@@ -34,6 +35,27 @@ Low-risk implementation choices within the approved architecture:
 - M2: target goals are **versioned**: each save creates a new row and deactivates the previous one
   (one active goal per user, partial unique index), so kits (M3) can reference the exact goal.
 - M2: the LLM is told not to extract contact details (data minimisation); analysis is local-only.
+
+## M7 deliverables
+- Local speech: mlx-whisper large-v3-turbo (STT, ~1 s warm) and Kokoro ONNX int8 (TTS) behind
+  provider-independent interfaces; English + Hindi; no ffmpeg/Homebrew/Docker.
+- Browser Silero VAD (self-hosted assets) with generous end-of-phrase wait; transcripts go into an
+  editable answer draft; barge-in stops interviewer audio; repeat / mute / pause controls.
+- Voice mode for mock interviews; mentor "Read aloud" + dictation; voice engine status in Settings.
+- Recording only with explicit per-session consent; clips private, deletable with session/account;
+  interview transcript download (.md).
+- STT/TTS usage + latency in ai_runs; hourly per-user limits.
+- Fixes: microphone was blocked by `Permissions-Policy: microphone=()` since M1 → `(self)`;
+  TTS player promise never settled after barge-in; app shell no longer unmounts pages on a
+  transient API error (lost the open interview); interview kept in the URL.
+- Licensing flag: phonemizer + libespeak-ng (GPL-3.0) run in-process for TTS — fine for SaaS,
+  revisit before any distributed (desktop/on-prem) release.
+
+## M7 verification
+- Backend **196 tests**; frontend **51**; ruff, mypy --strict, eslint, tsc, build clean.
+- Real engines on this machine: English TTS→STT round trip word-for-word; Hindi correct.
+- **Playwright voice E2E passed with real engines**: fake mic → Silero VAD → Whisper → answer →
+  interviewer → consented recordings + transcript → account deletion.
 
 ## M6 deliverables
 - Progress computed on read from source records (no projection tables): topic status state
@@ -176,6 +198,7 @@ Low-risk implementation choices within the approved architecture:
 - No general API rate limiting yet (login/register only); planned with AI endpoints in M4.
 - No email verification / password reset yet.
 - No sweeper for job rows left "queued"/"running" if the worker dies mid-job.
+- Run the API with `--timeout-graceful-shutdown 3` (README) so SSE streams can't block reloads.
 - E2E needs API + worker running natively first (web is auto-started by Playwright).
 - Hardware: owner states M3 Pro 16 GB (`sysctl` reports Apple M4); owner's spec used for sizing.
 - Safari may reject `Secure` cookies on http://localhost (use Chrome/Firefox or `COOKIE_SECURE=false` locally).

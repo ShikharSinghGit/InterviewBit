@@ -25,3 +25,6 @@ storage/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Local AI model files (large, downloaded)
+/models/

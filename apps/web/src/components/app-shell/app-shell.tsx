@@ -116,7 +116,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  if (me.isError) {
+  // Only block the UI if we never loaded the user. A transient refetch error (e.g. the API
+  // restarting) must not unmount the current page and lose its state.
+  if (me.isError && !me.data) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="font-medium">Cannot reach the InterviewReady API.</p>

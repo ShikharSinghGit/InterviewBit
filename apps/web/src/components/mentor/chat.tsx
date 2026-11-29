@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Bot, Cloud, Cpu, Loader2, Send, Square, User } from "lucide-react";
+import { Bot, Cloud, Cpu, Loader2, Mic, MicOff, Send, Square, User, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { type Conversation, errorMessage, type MentorMessage } from "@/lib/api/client";
 import { mentorKeys, streamMentorReply } from "@/lib/api/mentor";
+import { SpeechPlayer } from "@/lib/voice/player";
+import { useVoiceInput } from "@/lib/voice/use-voice-input";
 import { cn } from "@/lib/utils";
 
 import { Markdown } from "./markdown";
@@ -35,6 +37,18 @@ export function Chat({ conversation }: { conversation: Conversation }) {
   const [input, setInput] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const [readingId, setReadingId] = useState<string | null>(null);
+  const [player] = useState(() => new SpeechPlayer((on) => { if (!on) setReadingId(null); }));
+  const dictation = useVoiceInput({
+    language: "en", onText: (t) => setInput((prev) => (prev ? `${prev} ${t}` : t)),
+    onSpeechStart: () => player.stop(),
+  });
+  useEffect(() => () => player.stop(), [player]);
+  function readAloud(id: string, text: string) {
+    if (readingId === id) { player.stop(); setReadingId(null); return; }
+    setReadingId(id);
+    void player.speak(text).catch((e: unknown) => { setReadingId(null); toast.error(errorMessage(e)); });
+  }
   const bottomRef = useRef<HTMLDivElement>(null);
   const messages = conversation.messages ?? [];
 
@@ -98,6 +112,13 @@ export function Chat({ conversation }: { conversation: Conversation }) {
                   {!mine && !streaming && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <ProviderBadge provider={m.provider} model={m.model} />
+                      {m.content && (
+                        <Button size="xs" variant="ghost" aria-pressed={readingId === m.id}
+                          aria-label={readingId === m.id ? "Stop reading" : "Read aloud"}
+                          onClick={() => readAloud(m.id, m.content)}>
+                          <Volume2 data-icon="inline-start" />{readingId === m.id ? "Stop" : "Read aloud"}
+                        </Button>
+                      )}
                       {m.status !== "complete" && (
                         <Badge variant="destructive" className="text-[10px]">{m.status === "partial" ? "interrupted" : "failed"}</Badge>
                       )}
@@ -125,6 +146,13 @@ export function Chat({ conversation }: { conversation: Conversation }) {
             placeholder="Ask the mentor… (Enter to send, Shift+Enter for a new line)"
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); } }} />
+          <Button type="button" variant={dictation.listening ? "default" : "outline"}
+            aria-label={dictation.listening ? "Stop dictation" : "Dictate with your voice"}
+            aria-pressed={dictation.listening} disabled={Boolean(pending)}
+            onClick={() => void (dictation.listening ? dictation.stop() : dictation.start())}>
+            {dictation.state === "loading" || dictation.state === "transcribing"
+              ? <Loader2 className="animate-spin" /> : dictation.listening ? <MicOff /> : <Mic />}
+          </Button>
           {pending ? (
             <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()} aria-label="Stop generating">
               <Square />

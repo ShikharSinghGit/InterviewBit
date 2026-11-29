@@ -22,7 +22,13 @@ createdb interviewready && createdb interviewready_test
 ollama pull qwen3:8b                     # default model (~5 GB)
 
 cd apps/api && uv sync && uv run alembic upgrade heads   # note: "heads" (app + procrastinate)
-cd ../web && npm install
+cd ../web && npm install                         # also copies voice-detection assets to public/vad
+
+# Voice models (M7, optional; ~1.7 GB, free):
+mkdir -p ../../models/kokoro && cd ../../models/kokoro
+curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx
+curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+cd ../../apps/api && uv run python -c "from huggingface_hub import snapshot_download as d; d('mlx-community/whisper-large-v3-turbo')"
 ```
 
 ## Run (three terminals)
