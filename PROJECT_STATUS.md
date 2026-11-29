@@ -3,7 +3,7 @@
 _Last updated: 2026-11-29_
 
 ## Current milestone
-**Milestone 9: SaaS readiness.** Implemented, awaiting approval. This completes the M0 roadmap (M1–M9).
+**Roadmap complete (M0–M9), approved 2026-11-29.** Next steps are owner decisions (see Pending approvals).
 
 ## Completed milestones
 | Milestone | Date | Notes |
@@ -18,7 +18,7 @@ _Last updated: 2026-11-29_
 | M6: Progress & readiness | 2026-11-29 | [ADR-0007](docs/adr/0007-progress-and-readiness.md) |
 | M7: Voice interviews | 2026-11-29 | [ADR-0008](docs/adr/0008-voice-interviews.md) |
 | M8: Vision & visuals | 2026-11-29 | [ADR-0009](docs/adr/0009-vision-and-visuals.md) |
-| M9: SaaS readiness | 2026-11-29 | [ADR-0010](docs/adr/0010-saas-readiness.md) (awaiting approval) |
+| M9: SaaS readiness | 2026-11-29 | [ADR-0010](docs/adr/0010-saas-readiness.md) |
 
 ## Approved decisions
 [ADR-0001](docs/adr/0001-m0-approved-decisions.md) · [ADR-0002](docs/adr/0002-procrastinate-job-queue.md) · [ADR-0003](docs/adr/0003-kit-editing-and-schedule.md) · [ADR-0004](docs/adr/0004-kit-change-agent.md) · [ADR-0005](docs/adr/0005-cloud-ai-privacy-and-mentor.md) · [ADR-0006](docs/adr/0006-scoring-practice-and-mock-interviewer.md) · [ADR-0007](docs/adr/0007-progress-and-readiness.md) · [ADR-0008](docs/adr/0008-voice-interviews.md) · [ADR-0009](docs/adr/0009-vision-and-visuals.md) · [ADR-0010](docs/adr/0010-saas-readiness.md)
@@ -259,7 +259,6 @@ Low-risk implementation choices within the approved architecture:
 - **Git:** pushed to github.com/ShikharSinghGit/InterviewBit (`main`). Repo-local identity: ShikharSinghGit + GitHub noreply email.
 
 ## Pending approvals
-- **M9 milestone approval.**
 - Before real users: choose hosting, an SMTP provider and AI serving (DEPLOYMENT.md §5), and get an external penetration test.
 - ComfyUI + SDXL: skipped by owner (2026-11-29); illustrations stay off.
 - **Which cloud provider (if any) to enable** for the optional slot: owner's decision; terms to
