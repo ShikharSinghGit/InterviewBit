@@ -1,0 +1,55 @@
+# Centralised AI configuration.
+#
+# Business code asks for a PURPOSE (e.g. "resume_extraction"), never a model or vendor.
+# Each purpose maps to an ordered CHAIN of "provider/model" entries; the AI service tries
+# them in order (fallback) and skips cloud providers unless the user has consented.
+#
+# Choices come from env vars (see .env.example), so switching models needs no code change:
+#   LLM_PROVIDER=ollama  LLM_MODEL=qwen3:8b
+# To add a vendor later: add a block under `providers:` (kind must be a registered
+# adapter in apps/api/app/ai/registry.py) and reference it in a chain.
+
+providers:
+  ollama:
+    kind: ollama
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434}
+    keep_alive: ${OLLAMA_KEEP_ALIVE:-10m}
+    # locality defaults to "local" for Ollama. Cost is 0 (your own hardware).
+
+  # Example for M4 (adapter not implemented yet; do not enable):
+  # groq:
+  #   kind: openai_compatible
+  #   base_url: https://api.groq.com/openai/v1
+  #   api_key_env: GROQ_API_KEY
+  #   locality: cloud
+  #   requests_per_minute: 25
+
+purposes:
+  # Used by the M1 "AI system check" job: small structured-output round trip.
+  system_check:
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}"]
+    temperature: 0
+    max_tokens: 300
+    timeout_s: 180      # first call includes loading the model into memory
+    think: ${LLM_THINK:-false}
+
+  # Placeholders wired for upcoming milestones (same default model for now):
+  resume_extraction:
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}"]
+    temperature: 0
+    timeout_s: 300
+    num_ctx: 16384
+    think: ${LLM_THINK:-false}
+
+  kit_generation:
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}"]
+    temperature: 0.3
+    timeout_s: 300
+    num_ctx: 16384
+    think: ${LLM_THINK:-false}
+
+  mentor_chat:
+    chain: ["${LLM_PROVIDER:-ollama}/${LLM_MODEL:-qwen3:8b}"]
+    temperature: 0.4
+    timeout_s: 180
+    think: ${LLM_THINK:-false}

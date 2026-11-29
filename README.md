@@ -1,0 +1,64 @@
+# InterviewReady
+
+AI-powered, privacy-first interview preparation platform. Local AI by default (Ollama).
+
+- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Decisions: [docs/adr/](docs/adr/)
+- Status: [PROJECT_STATUS.md](PROJECT_STATUS.md)
+
+## Prerequisites (macOS, all free)
+
+| Tool | Version | Notes |
+|---|---|---|
+| PostgreSQL | 16+ (18 recommended) | Postgres.app works; `uuidv7()` needs 18 |
+| Ollama | recent | must run natively (Metal GPU) |
+| uv | 0.12+ | installs Python 3.13 automatically |
+| Node.js | 24 | npm included |
+
+## First-time setup
+
+```bash
+cp .env.example .env                     # optional: defaults work locally
+createdb interviewready && createdb interviewready_test
+ollama pull qwen3:8b                     # default model (~5 GB)
+
+cd apps/api && uv sync && uv run alembic upgrade heads   # note: "heads" (app + procrastinate)
+cd ../web && npm install
+```
+
+## Run (three terminals)
+
+```bash
+cd apps/api && uv run fastapi dev app/main.py --port 8000   # API  → http://localhost:8000/api/docs
+cd apps/api && uv run python -m app.worker                  # background jobs (AI tasks)
+cd apps/web && npm run dev                                  # web  → http://localhost:3100
+```
+
+Open http://localhost:3100, create an account, then go to **Resume** and upload a PDF/DOCX
+(a fictional sample is in `apps/web/e2e/fixtures/sample-resume.docx`). Analysis takes 1–3 minutes
+on a local model. **Settings → AI engine → Run AI check** verifies the model round trip.
+
+## Quality checks
+
+```bash
+cd apps/api && uv run pytest && uv run ruff check . && uv run mypy app
+cd apps/web && npm test && npm run lint && npm run typecheck && npm run build
+cd apps/web && npm run gen:api        # regenerate TS types after backend schema changes (API must run)
+cd apps/web && npm run e2e            # browser tests vs the REAL stack (API + worker running; ~2-3 min)
+                                      # first time only: npx playwright install chromium
+cd apps/api && uv run python ../../evals/bakeoff.py qwen3:8b gemma3:12b   # local model smoke benchmark
+```
+
+## Switching the LLM
+
+Business code requests a *purpose* (e.g. `resume_extraction`), never a model.
+- Different Ollama model: set `LLM_MODEL=gemma3:12b` in `.env` and restart the API + worker.
+- Different provider (future): add an adapter in `apps/api/app/ai/providers/`, register its
+  `kind` in `apps/api/app/ai/registry.py`, add a block to `config/ai.yaml`. No business-logic changes.
+
+## Database migrations
+
+```bash
+cd apps/api
+uv run alembic revision --autogenerate -m "describe change" --head app@head
+uv run alembic upgrade heads
+```
